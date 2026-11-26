@@ -15,7 +15,8 @@ public sealed record OrdenVista(
     DateTimeOffset ActualizadaEn,
     IReadOnlyList<LineaVista> Lineas,
     decimal Total,
-    DateTimeOffset? RecibidaEn);
+    DateTimeOffset? RecibidaEn,
+    IReadOnlyList<EstadoOrdenCompra> TransicionesPosibles);
 
 /// <summary>
 /// Funcionalidad 3: armar una orden de compra (crearla y agregarle líneas), y funcionalidad 4: su ciclo
@@ -57,13 +58,13 @@ internal sealed class ServicioOrdenes(InventarioDbContext db, IUsuarioActual usu
         var orden = OrdenDeCompra.Crear(proveedor, reloj.GetUtcNow(), usuario.Id);
         db.OrdenesDeCompra.Add(orden);
         await db.SaveChangesAsync(ct);
-        return Resultado<OrdenVista>.Ok(Vista(orden), $"Orden de compra {orden.Id} creada en Borrador. Agrégale productos.");
+        return Resultado<OrdenVista>.Ok(Vista(orden, usuario.Rol), $"Orden de compra {orden.Id} creada en Borrador. Agrégale productos.");
     }
 
     public async Task<Resultado<OrdenVista>> AgregarLineaAsync(
         int ordenId, int? productoId, decimal? cantidad, decimal? costoUnitario, CancellationToken ct = default)
     {
-        if (usuarioActual.Usuario is null)
+        if (usuarioActual.Usuario is not { } usuario)
             return Fallos.SinSesion<OrdenVista>();
 
         var errorProducto = productoId is null ? "Falta el producto (productoId)." : null;
@@ -82,20 +83,20 @@ internal sealed class ServicioOrdenes(InventarioDbContext db, IUsuarioActual usu
         if (!agregada.Exito)
             return Fallos.Como<OrdenVista>(agregada);
 
-        return await Fallos.GuardarAsync<OrdenVista>(db, ct) ?? Resultado<OrdenVista>.Ok(Vista(orden), agregada.Mensaje);
+        return await Fallos.GuardarAsync<OrdenVista>(db, ct) ?? Resultado<OrdenVista>.Ok(Vista(orden, usuario.Rol), agregada.Mensaje);
     }
 
     public async Task<Resultado<OrdenVista>> ConsultarAsync(int id, CancellationToken ct = default)
     {
-        if (usuarioActual.Usuario is null)
+        if (usuarioActual.Usuario is not { } usuario)
             return Fallos.SinSesion<OrdenVista>();
 
-        return await CargarAsync(id, ct, soloLectura: true) is { } orden ? Resultado<OrdenVista>.Ok(Vista(orden)) : NoExiste();
+        return await CargarAsync(id, ct, soloLectura: true) is { } orden ? Resultado<OrdenVista>.Ok(Vista(orden, usuario.Rol)) : NoExiste();
     }
 
     public async Task<Resultado<IReadOnlyList<OrdenVista>>> ListarAsync(string? estado, CancellationToken ct = default)
     {
-        if (usuarioActual.Usuario is null)
+        if (usuarioActual.Usuario is not { } usuario)
             return Fallos.SinSesion<IReadOnlyList<OrdenVista>>();
 
         var consulta = Completa(db.OrdenesDeCompra.AsNoTracking());
@@ -108,7 +109,7 @@ internal sealed class ServicioOrdenes(InventarioDbContext db, IUsuarioActual usu
         }
 
         var ordenes = await consulta.OrderByDescending(o => o.Id).ToListAsync(ct);
-        return Resultado<IReadOnlyList<OrdenVista>>.Ok(ordenes.Select(Vista).ToList());
+        return Resultado<IReadOnlyList<OrdenVista>>.Ok(ordenes.Select(o => Vista(o, usuario.Rol)).ToList());
     }
 
     public async Task<Resultado<OrdenVista>> CambiarEstadoAsync(int id, string? hacia, CancellationToken ct = default)
@@ -139,7 +140,7 @@ internal sealed class ServicioOrdenes(InventarioDbContext db, IUsuarioActual usu
                 "La existencia de cada producto ya se actualizó.",
                 ct);
 
-        return Resultado<OrdenVista>.Ok(Vista(orden), cambio.Mensaje);
+        return Resultado<OrdenVista>.Ok(Vista(orden, usuario.Rol), cambio.Mensaje);
     }
 
     private Task<OrdenDeCompra?> CargarAsync(int id, CancellationToken ct, bool soloLectura = false)
@@ -160,8 +161,9 @@ internal sealed class ServicioOrdenes(InventarioDbContext db, IUsuarioActual usu
 
     private static Resultado<OrdenVista> NoExiste() => Fallos.NoExiste<OrdenVista>("La orden de compra");
 
-    private static OrdenVista Vista(OrdenDeCompra o) => new(
+    /// <summary>La orden como la ve quien tiene <paramref name="rol"/>: con los estados a los que puede llevarla.</summary>
+    private static OrdenVista Vista(OrdenDeCompra o, string rol) => new(
         o.Id, o.Proveedor.Id, o.Proveedor.Nombre, o.Estado, o.CreadaEn, o.ActualizadaEn,
         o.Lineas.Select(l => new LineaVista(l.Id, l.Producto.Id, l.Producto.Nombre, l.Producto.Sku, l.Cantidad, l.CostoUnitario, l.Subtotal)).ToList(),
-        o.Total, o.RecibidaEn);
+        o.Total, o.RecibidaEn, TransicionesOrdenCompra.PosiblesDesde(o.Estado, rol));
 }

@@ -72,6 +72,14 @@ public static class TransicionesOrdenCompra
         Prohibidas.SingleOrDefault(t => t.Desde == desde && t.Hacia == hacia);
 
     /// <summary>
+    /// A qué estados puede llevar una orden en <paramref name="desde"/> alguien con <paramref name="rol"/>, según la tabla.
+    /// La pantalla muestra solo esos botones sin copiar las reglas (RD-02). La condición de cada transición
+    /// (por ejemplo, que la orden tenga líneas) se comprueba al intentarla, en <see cref="Resolver"/>.
+    /// </summary>
+    public static IReadOnlyList<EstadoOrdenCompra> PosiblesDesde(EstadoOrdenCompra desde, string rol) =>
+        Permitidas.Where(t => t.Desde == desde && t.Quien.Contains(rol)).Select(t => t.Hacia).ToList();
+
+    /// <summary>
     /// Intenta llevar la orden a <paramref name="hacia"/>. Si la transición no está permitida, la ejecuta un rol que no debe
     /// o no se cumple su condición, se rechaza y la orden no cambia. Si pasa, aplica su efecto y cambia el estado.
     /// </summary>

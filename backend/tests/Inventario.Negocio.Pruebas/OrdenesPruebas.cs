@@ -230,4 +230,37 @@ public sealed class OrdenesPruebas : IDisposable
         // Verificar
         Assert.Equal(enviada, Assert.Single(resultado.Valor!).Id);
     }
+
+    [Fact]
+    [Trait("Requisito", "RD-04")]
+    public async Task CadaUnoVeLasTransicionesQueSuRolPuedeHacerConLaOrden()
+    {
+        // Preparar
+        var arroz = await entorno.CrearProductoAsync();
+        var orden = await entorno.CrearOrdenAsync(arroz);
+
+        // Actuar
+        var paraAna = await entorno.Ordenes(Entorno.Ana).ConsultarAsync(orden);
+        var paraCarla = await entorno.Ordenes(Entorno.Carla).ConsultarAsync(orden);
+
+        // Verificar: en Borrador, Ana (Estándar) solo puede cancelarla; Carla (Administradora) también enviarla.
+        Assert.Equal(new[] { Cancelada }, paraAna.Valor!.TransicionesPosibles);
+        Assert.Equal(new[] { Enviada, Cancelada }, paraCarla.Valor!.TransicionesPosibles.Order());
+    }
+
+    [Fact]
+    [Trait("Requisito", "RD-04")]
+    public async Task DespuesDeCambiarDeEstadoLaOrdenTraeLasTransicionesDelEstadoNuevo()
+    {
+        // Preparar
+        var arroz = await entorno.CrearProductoAsync();
+        var orden = await entorno.CrearOrdenAsync(arroz);
+
+        // Actuar
+        var recibida = await entorno.Ordenes(Entorno.Carla).CambiarEstadoAsync(orden, "Enviada");
+
+        // Verificar: una orden Enviada la puede recibir o cancelar; ya no enviarla.
+        Assert.True(recibida.Exito, recibida.Mensaje);
+        Assert.Equal(new[] { Recibida, Cancelada }, recibida.Valor!.TransicionesPosibles.Order());
+    }
 }
