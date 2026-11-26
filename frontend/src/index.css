@@ -124,3 +124,114 @@ td .acciones {
 .tabla {
   overflow-x: auto;
 }
+
+/* Módulo de negocio */
+details summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+}
+
+.casilla {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+form.en-linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  max-width: none;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.panel {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #d3dce6;
+  border-radius: 8px;
+}
+
+.columnas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.5rem;
+}
+
+.etiqueta {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #e4e9ef;
+  color: #1f2933;
+}
+
+.etiqueta.alerta,
+.etiqueta.estado-cancelada {
+  background: #fde8e8;
+  color: #8a1c1c;
+}
+
+.etiqueta.estado-enviada {
+  background: #fff4d6;
+  color: #7a5200;
+}
+
+.etiqueta.estado-recibida {
+  background: #e3f6e8;
+  color: #1d5b2c;
+}
+
+tr.bajo td {
+  background: #fff7f7;
+}
+
+tr.elegida td {
+  background: #eef4fb;
+}
+
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.tarjeta {
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #d3dce6;
+  border-radius: 8px;
+}
+
+.tarjeta.atencion {
+  border-color: #e8a5a5;
+}
+
+.tarjeta h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.tarjeta ul {
+  padding-left: 1.1rem;
+}
+
+.cifra {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+}
