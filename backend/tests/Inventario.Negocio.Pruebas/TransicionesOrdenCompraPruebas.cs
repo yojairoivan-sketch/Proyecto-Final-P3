@@ -381,6 +381,28 @@ public sealed class TransicionesOrdenCompraPruebas
         Assert.Equal(esperadas.Order(), declaradas.Order());
     }
 
+    [Theory]
+    [Trait("Requisito", "RD-04")]
+    [InlineData(Borrador, Rol.Administrador, "Enviada,Cancelada")]
+    [InlineData(Borrador, Rol.Estandar, "Cancelada")]
+    [InlineData(Enviada, Rol.Administrador, "Recibida,Cancelada")]
+    [InlineData(Enviada, Rol.Estandar, "Recibida")]
+    [InlineData(Recibida, Rol.Administrador, "")]
+    [InlineData(Recibida, Rol.Estandar, "")]
+    [InlineData(Cancelada, Rol.Administrador, "")]
+    [InlineData(Cancelada, Rol.Estandar, "")]
+    public void LasTransicionesPosiblesSalenDeLaTablaSegunElEstadoYElRol(EstadoOrdenCompra desde, string rol, string esperadas)
+    {
+        // Preparar: lo que cada rol puede hacer desde cada estado, según la tabla del documento, escrito a mano.
+        var esperado = esperadas.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<EstadoOrdenCompra>);
+
+        // Actuar
+        var posibles = TransicionesOrdenCompra.PosiblesDesde(desde, rol);
+
+        // Verificar
+        Assert.Equal(esperado.Order(), posibles.Order());
+    }
+
     [Fact]
     [Trait("Requisito", "RF-NEG-04")]
     public void LasProhibidasExplicitasSonLasTresDelDocumento()

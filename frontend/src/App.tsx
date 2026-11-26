@@ -6,7 +6,10 @@ import IniciarSesion from './paginas/IniciarSesion'
 import Inicio from './paginas/Inicio'
 import MiCuenta from './paginas/MiCuenta'
 import Notificaciones from './paginas/Notificaciones'
+import Ordenes from './paginas/Ordenes'
 import Permisos from './paginas/Permisos'
+import Productos from './paginas/Productos'
+import Proveedores from './paginas/Proveedores'
 import Recuperar from './paginas/Recuperar'
 import ReenviarActivacion from './paginas/ReenviarActivacion'
 import Registro from './paginas/Registro'
@@ -28,6 +31,9 @@ export default function App() {
           </NavLink>
           {usuario ? (
             <>
+              <NavLink to="/productos">Productos</NavLink>
+              <NavLink to="/ordenes">Órdenes</NavLink>
+              <NavLink to="/proveedores">Proveedores</NavLink>
               <NavLink to="/cuenta">Mi cuenta</NavLink>
               <NavLink to="/permisos">Permisos</NavLink>
               <NavLink to="/documentos">Documentos</NavLink>
@@ -59,6 +65,9 @@ export default function App() {
           <Route path="/reenviar-activacion" element={<ReenviarActivacion />} />
           <Route path="/iniciar-sesion" element={<IniciarSesion />} />
           <Route path="/cuenta" element={<MiCuenta />} />
+          <Route path="/proveedores" element={<Proveedores />} />
+          <Route path="/productos" element={<Productos />} />
+          <Route path="/ordenes" element={<Ordenes />} />
           <Route path="/usuarios" element={<Usuarios />} />
           <Route path="/permisos" element={<Permisos />} />
           <Route path="/documentos" element={<Documentos />} />
