@@ -11,6 +11,7 @@ using Inventario.Negocio.Reportes;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -60,7 +61,15 @@ public sealed class Entorno : IDisposable
         new ServicioOrdenes(NuevoContexto(), new UsuarioActualFalso(usuario), Reloj, Notificador);
 
     public IServicioExistencias Existencias(UsuarioAutenticado? usuario) =>
-        new ServicioExistencias(NuevoContexto(), new UsuarioActualFalso(usuario), Permisos, Reloj);
+        new ServicioExistencias(NuevoContexto(), new UsuarioActualFalso(usuario), Permisos, Reloj, Notificador);
+
+    /// <summary>
+    /// Como <see cref="Existencias"/>, pero justo antes de guardar corre <paramref name="otraPeticion"/> sobre la misma base:
+    /// así se prueba qué pasa cuando dos peticiones tocan lo mismo a la vez, sin hilos.
+    /// </summary>
+    public IServicioExistencias ExistenciasConOtraPeticionEnMedio(UsuarioAutenticado usuario, Func<Task> otraPeticion) =>
+        new ServicioExistencias(NuevoContexto(new OtraPeticionAntesDeGuardar(otraPeticion)), new UsuarioActualFalso(usuario),
+            Permisos, Reloj, Notificador);
 
     public IReporteCompras ReporteCompras(UsuarioAutenticado? usuario) =>
         new ReporteCompras(NuevoContexto(), new UsuarioActualFalso(usuario));
@@ -131,11 +140,12 @@ public sealed class Entorno : IDisposable
     internal List<RegistroAuditoria> Historial() =>
         NuevoContexto().Set<RegistroAuditoria>().AsNoTracking().OrderByDescending(r => r.Id).ToList();
 
-    private InventarioDbContext NuevoContexto()
+    private InventarioDbContext NuevoContexto(params IInterceptor[] interceptores)
     {
         var contexto = new InventarioDbContext(new DbContextOptionsBuilder<InventarioDbContext>()
             .UseSqlite(conexion)
             .ReplaceService<IModelCustomizer, FechasComoNumero>()
+            .AddInterceptors(interceptores)
             .Options);
         contextos.Add(contexto);
         return contexto;
@@ -160,6 +170,23 @@ public sealed class Entorno : IDisposable
             foreach (var propiedad in fechas)
                 propiedad.SetValueConverter(new DateTimeOffsetToBinaryConverter());
         }
+    }
+}
+
+/// <summary>Corre una acción una sola vez, justo antes del primer guardado del contexto (como en el hallazgo 2 de la Asignación 3).</summary>
+internal sealed class OtraPeticionAntesDeGuardar(Func<Task> accion) : SaveChangesInterceptor
+{
+    private bool hecha;
+
+    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData datos, InterceptionResult<int> resultado, CancellationToken ct = default)
+    {
+        if (!hecha)
+        {
+            hecha = true;
+            await accion();
+        }
+        return resultado;
     }
 }
 
