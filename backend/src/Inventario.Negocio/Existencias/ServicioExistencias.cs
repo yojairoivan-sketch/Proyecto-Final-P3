@@ -1,6 +1,7 @@
 using Inventario.Core.Auditoria;
 using Inventario.Core.ControlAcceso;
 using Inventario.Core.GestionPermisos;
+using Inventario.Core.Notificaciones;
 using Microsoft.EntityFrameworkCore;
 
 namespace Inventario.Negocio.Existencias;
@@ -40,7 +41,8 @@ internal sealed class ServicioExistencias(
     InventarioDbContext db,
     IUsuarioActual usuarioActual,
     IPermisosConcedidos permisos,
-    TimeProvider reloj) : IServicioExistencias
+    TimeProvider reloj,
+    INotificador notificador) : IServicioExistencias
 {
     public async Task<Resultado<MovimientoVista>> RegistrarSalidaAsync(
         int productoId, decimal? cantidad, string? motivo, CancellationToken ct = default)
@@ -55,10 +57,15 @@ internal sealed class ServicioExistencias(
 
         if (await db.Productos.SingleOrDefaultAsync(p => p.Id == productoId, ct) is not { } producto)
             return NoExiste();
+        var estabaBajo = producto.StockBajo;
         if (producto.RegistrarSalida(cantidad!.Value, motivoValido!, Responsable.De(usuario), reloj.GetUtcNow()) is { } problema)
             return Resultado<MovimientoVista>.Falla(TipoFallo.Conflicto, problema);
 
-        return await GuardarAsync(producto, $"Salida registrada. Existencia de {producto.Nombre}: {producto.Existencia:0.##}.", ct);
+        var guardado = await GuardarAsync(producto, $"Salida registrada. Existencia de {producto.Nombre}: {producto.Existencia:0.##}.", ct);
+        if (guardado.Exito)
+            await AvisarSiCruzoElPuntoAsync(producto, estabaBajo,
+                $"{usuario.Nombre} registró una salida de {cantidad.Value:0.##} {producto.UnidadMedida} ({motivoValido})", ct);
+        return guardado;
     }
 
     public async Task<Resultado<MovimientoVista>> AjustarAsync(
@@ -79,6 +86,7 @@ internal sealed class ServicioExistencias(
         if (await db.Productos.SingleOrDefaultAsync(p => p.Id == productoId, ct) is not { } producto)
             return NoExiste();
         var anterior = producto.Existencia;
+        var estabaBajo = producto.StockBajo;
         var ahora = reloj.GetUtcNow();
         if (producto.Ajustar(existenciaContada!.Value, motivoValido!, Responsable.De(usuario), ahora) is { } problema)
             return Resultado<MovimientoVista>.Falla(TipoFallo.Conflicto, problema);
@@ -95,7 +103,11 @@ internal sealed class ServicioExistencias(
             },
             ahora);
 
-        return await GuardarAsync(producto, $"Existencia ajustada. Existencia de {producto.Nombre}: {producto.Existencia:0.##}.", ct);
+        var guardado = await GuardarAsync(producto, $"Existencia ajustada. Existencia de {producto.Nombre}: {producto.Existencia:0.##}.", ct);
+        if (guardado.Exito)
+            await AvisarSiCruzoElPuntoAsync(producto, estabaBajo,
+                $"{usuario.Nombre} ajustó la existencia por conteo físico ({motivoValido})", ct);
+        return guardado;
     }
 
     public async Task<Resultado<IReadOnlyList<MovimientoVista>>> ListarMovimientosAsync(int productoId, CancellationToken ct = default)
@@ -111,6 +123,24 @@ internal sealed class ServicioExistencias(
             .OrderBy(m => m.Id)
             .ToListAsync(ct);
         return Resultado<IReadOnlyList<MovimientoVista>>.Ok(movimientos.Select(Vista).ToList());
+    }
+
+    /// <summary>
+    /// Funcionalidad 7, alerta de stock bajo (RF-NOT-03, RF-NEG-07; criterios N-16 a N-20). Avisa a los Administradores cuando
+    /// el producto <b>cruza</b> su punto de reorden hacia abajo: estaba en el punto o por encima y quedó por debajo. Mientras
+    /// siga bajo no vuelve a avisar; si se repone y vuelve a bajar, avisa otra vez. Se llama después de guardar: un movimiento
+    /// rechazado, o que perdió contra otro al mismo tiempo (409), no avisa.
+    /// </summary>
+    private async Task AvisarSiCruzoElPuntoAsync(Productos.Producto producto, bool estabaBajo, string queHizo, CancellationToken ct)
+    {
+        if (estabaBajo || !producto.StockBajo)
+            return;
+
+        await notificador.NotificarAdministradoresAsync(
+            $"Stock bajo: {producto.Nombre}",
+            $"{queHizo}. Quedan {producto.Existencia:0.##} {producto.UnidadMedida} de {producto.Nombre} ({producto.Sku}) " +
+            $"y su punto de reorden es {producto.PuntoReorden:0.##}: hay que pedirlo.",
+            ct);
     }
 
     public static string SinPermisoDeAjuste(string rol) =>

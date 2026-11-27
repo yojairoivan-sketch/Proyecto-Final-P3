@@ -97,7 +97,8 @@ public sealed class Sistema : IDisposable
     }
 
     public async Task<IServicioExistencias> ExistenciasAsync(string credencial) =>
-        new ServicioExistencias(Negocio(), await UsuarioDeAsync(credencial), new PermisosConcedidos(GestionPermisos()), Reloj);
+        new ServicioExistencias(Negocio(), await UsuarioDeAsync(credencial), new PermisosConcedidos(GestionPermisos()), Reloj,
+            Notificador());
 
     public async Task<IServicioProductos> ProductosAsync(string credencial) =>
         new ServicioProductos(Negocio(), await UsuarioDeAsync(credencial), Reloj);
