@@ -1,3 +1,4 @@
+using Inventario.Core.Auditoria;
 using Inventario.Core.ControlAcceso;
 using Inventario.Core.GestionPermisos;
 using Microsoft.EntityFrameworkCore;
@@ -77,8 +78,22 @@ internal sealed class ServicioExistencias(
 
         if (await db.Productos.SingleOrDefaultAsync(p => p.Id == productoId, ct) is not { } producto)
             return NoExiste();
-        if (producto.Ajustar(existenciaContada!.Value, motivoValido!, Responsable.De(usuario), reloj.GetUtcNow()) is { } problema)
+        var anterior = producto.Existencia;
+        var ahora = reloj.GetUtcNow();
+        if (producto.Ajustar(existenciaContada!.Value, motivoValido!, Responsable.De(usuario), ahora) is { } problema)
             return Resultado<MovimientoVista>.Falla(TipoFallo.Conflicto, problema);
+
+        // Rastro en Auditoría, guardado con el ajuste: la existencia antes y después del conteo, y por qué se pudo hacer.
+        db.Auditar(usuario.ComoQuienActua(), AuditoriaNegocio.AjustarExistencia, AuditoriaNegocio.EntidadProducto, producto.Id,
+            new { existencia = AuditoriaNegocio.Numero(anterior), sku = producto.Sku },
+            new
+            {
+                existencia = AuditoriaNegocio.Numero(producto.Existencia),
+                sku = producto.Sku,
+                motivo = motivoValido,
+                autorizadoPor = usuario.EsAdministrador ? "Rol Administrador" : $"Permiso {PermisosNegocio.AjustarExistencia} aprobado",
+            },
+            ahora);
 
         return await GuardarAsync(producto, $"Existencia ajustada. Existencia de {producto.Nombre}: {producto.Existencia:0.##}.", ct);
     }

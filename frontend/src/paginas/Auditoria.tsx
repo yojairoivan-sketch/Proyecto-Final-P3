@@ -22,7 +22,7 @@ interface Historial {
   registros: Registro[]
 }
 
-const ENTIDADES = ['Usuario', 'SolicitudPermiso', 'Documento']
+const ENTIDADES = ['Usuario', 'SolicitudPermiso', 'Documento', 'OrdenDeCompra', 'Producto']
 
 // La hora se guarda en UTC (RD-11); aquí se muestra en la del negocio, que es la que usan los filtros de fecha.
 const enSantoDomingo = (valor: string) =>

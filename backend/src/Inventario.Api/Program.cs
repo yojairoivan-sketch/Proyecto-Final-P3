@@ -43,7 +43,11 @@ builder.Services.ConfigureHttpJsonOptions(opciones =>
 // reportes, RD-11). Así la pieza no depende de ninguna otra ni del negocio (RD-03).
 builder.Services.AddAuditoria(cadenaConexion, opciones =>
 {
-    opciones.Entidades = [AuditoriaUsuarios.Entidad, AuditoriaSolicitudes.Entidad, AuditoriaDocumentos.Entidad];
+    opciones.Entidades =
+    [
+        AuditoriaUsuarios.Entidad, AuditoriaSolicitudes.Entidad, AuditoriaDocumentos.Entidad,
+        AuditoriaNegocio.EntidadOrden, AuditoriaNegocio.EntidadProducto,
+    ];
     opciones.DesfaseNegocio = Inventario.Core.Reportes.RangoFechas.DesfaseNegocio;
 });
 builder.Services.AddColaCorreos(cadenaConexion);

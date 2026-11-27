@@ -49,9 +49,9 @@ public sealed class Sistema : IDisposable
         Negocio().Database.EnsureCreated();
         Notificaciones().Database.EnsureCreated();
         Cola().Database.EnsureCreated();
-        // Control de acceso y Gestión de permisos escriben en el historial de auditoría, que solo mapean: la tabla la crea la
-        // pieza de Auditoría, como al arrancar la API. Aquí cada pieza tiene su propia base, así que va en las dos.
-        foreach (var conexion in new[] { baseControlAcceso, baseGestionPermisos })
+        // Control de acceso, Gestión de permisos y el negocio escriben en el historial de auditoría, que solo mapean: la tabla
+        // la crea la pieza de Auditoría, como al arrancar la API. Aquí cada pieza tiene su propia base, así que va en las tres.
+        foreach (var conexion in new[] { baseControlAcceso, baseGestionPermisos, baseNegocio })
         {
             using var auditoria = new AuditoriaDbContext(Opciones<AuditoriaDbContext>(conexion));
             auditoria.GetService<IRelationalDatabaseCreator>().CreateTables();
