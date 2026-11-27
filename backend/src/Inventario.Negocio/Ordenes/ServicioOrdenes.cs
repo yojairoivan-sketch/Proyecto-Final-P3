@@ -1,3 +1,4 @@
+using Inventario.Core.Auditoria;
 using Inventario.Core.ControlAcceso;
 using Inventario.Core.Notificaciones;
 using Microsoft.EntityFrameworkCore;
@@ -123,11 +124,27 @@ internal sealed class ServicioOrdenes(InventarioDbContext db, IUsuarioActual usu
         if (await CargarAsync(id, ct) is not { } orden)
             return NoExiste();
 
-        var cambio = orden.CambiarEstado(destino, Responsable.De(usuario), reloj.GetUtcNow());
+        var desde = orden.Estado;
+        var ahora = reloj.GetUtcNow();
+        var cambio = orden.CambiarEstado(destino, Responsable.De(usuario), ahora);
         if (!cambio.Exito)
             return Fallos.Como<OrdenVista>(cambio);
 
-        // El estado, la existencia de cada producto y sus movimientos se guardan juntos, o nada.
+        // Rastro en Auditoría: quién movió la orden, de qué estado a cuál y, al recibirla, qué entró al inventario.
+        // Un rechazo no llega aquí, así que no deja registro.
+        db.Auditar(usuario.ComoQuienActua(), AuditoriaNegocio.CambiarEstadoOrden, AuditoriaNegocio.EntidadOrden, orden.Id,
+            new { estado = desde.ToString(), proveedor = orden.Proveedor.Nombre },
+            destino == EstadoOrdenCompra.Recibida
+                ? new
+                {
+                    estado = destino.ToString(),
+                    proveedor = orden.Proveedor.Nombre,
+                    entradas = orden.Lineas.Select(l => new { sku = l.Producto.Sku, cantidad = AuditoriaNegocio.Numero(l.Cantidad) }).ToList(),
+                }
+                : new { estado = destino.ToString(), proveedor = orden.Proveedor.Nombre },
+            ahora);
+
+        // El estado, la existencia de cada producto, sus movimientos y el registro de auditoría se guardan juntos, o nada.
         if (await Fallos.GuardarAsync<OrdenVista>(db, ct) is { } fallo)
             return fallo;
 

@@ -1,3 +1,4 @@
+using Inventario.Core.Auditoria;
 using Inventario.Negocio.Existencias;
 using Inventario.Negocio.Ordenes;
 using Inventario.Negocio.Productos;
@@ -6,7 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Inventario.Negocio;
 
-/// <summary>Datos del módulo de negocio, en su propio esquema. No lee las tablas del Core.</summary>
+/// <summary>
+/// Datos del módulo de negocio, en su propio esquema. No lee las tablas del Core.
+/// También mapea la tabla del historial de auditoría (sin migrarla): cada cambio de estado de una orden y cada ajuste de
+/// existencia se guardan junto con su registro, en el mismo SaveChanges.
+/// </summary>
 public sealed class InventarioDbContext(DbContextOptions<InventarioDbContext> opciones) : DbContext(opciones)
 {
     public const string Esquema = "inventario";
@@ -16,9 +21,12 @@ public sealed class InventarioDbContext(DbContextOptions<InventarioDbContext> op
     public DbSet<OrdenDeCompra> OrdenesDeCompra => Set<OrdenDeCompra>();
     public DbSet<MovimientoExistencia> Movimientos => Set<MovimientoExistencia>();
 
+    protected override void OnConfiguring(DbContextOptionsBuilder opciones) => opciones.ProtegerHistorialAuditoria();
+
     protected override void OnModelCreating(ModelBuilder modelo)
     {
         modelo.HasDefaultSchema(Esquema);
+        modelo.MapearHistorialAuditoria();
 
         modelo.Entity<Proveedor>(proveedor =>
         {

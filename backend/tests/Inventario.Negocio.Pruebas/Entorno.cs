@@ -1,3 +1,4 @@
+using Inventario.Core.Auditoria;
 using Inventario.Core.ControlAcceso;
 using Inventario.Core.GestionPermisos;
 using Inventario.Core.Notificaciones;
@@ -11,6 +12,7 @@ using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Time.Testing;
 
@@ -34,6 +36,10 @@ public sealed class Entorno : IDisposable
     {
         conexion.Open();
         NuevoContexto().Database.EnsureCreated();
+        // La tabla del historial la crea la pieza de Auditoría (el negocio solo la mapea), como al arrancar la API.
+        using var auditoria = new AuditoriaDbContext(new DbContextOptionsBuilder<AuditoriaDbContext>()
+            .UseSqlite(conexion).ReplaceService<IModelCustomizer, FechasComoNumero>().Options);
+        auditoria.GetService<IRelationalDatabaseCreator>().CreateTables();
     }
 
     /// <summary>Un número escrito en texto (los atributos de xUnit no admiten decimal).</summary>
@@ -120,6 +126,10 @@ public sealed class Entorno : IDisposable
         NuevoContexto().Movimientos.AsNoTracking().Where(m => m.ProductoId == productoId).OrderBy(m => m.Id).ToList();
 
     internal int Contar<T>() where T : class => NuevoContexto().Set<T>().Count();
+
+    /// <summary>Los registros del historial de auditoría, del más reciente al más antiguo, leídos de la misma base.</summary>
+    internal List<RegistroAuditoria> Historial() =>
+        NuevoContexto().Set<RegistroAuditoria>().AsNoTracking().OrderByDescending(r => r.Id).ToList();
 
     private InventarioDbContext NuevoContexto()
     {
