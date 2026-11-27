@@ -398,7 +398,7 @@ Pieza 6 del Core, en [`backend/src/Inventario.Core.Auditoria`](backend/src/Inven
 
 Un registro al que le falte cualquiera de esos datos no se puede crear: la pieza lo rechaza antes de guardarlo y las columnas no admiten nulos.
 
-### Qué se audita (RF-AUD-02 a 05)
+### Qué se audita (RF-AUD-02 a 05, y el rastro del negocio)
 
 | Evento | `accion` | `entidad` | `valorAnterior` → `valorNuevo` |
 |---|---|---|---|
@@ -412,16 +412,20 @@ Un registro al que le falte cualquiera de esos datos no se puede crear: la pieza
 | Un Administrador fuerza el restablecimiento (RF-AUD-05) | `ForzarRestablecimiento` | `Usuario` | `{"contrasena":"la anterior (no se guarda)"}` → `{"contrasena":"anulada hasta que el usuario defina otra con el código que recibe por correo","iniciadoPor":"Administrador","sesionesCerradas":…}` |
 | El usuario define su contraseña con un código (RF-AUD-05) | `RestablecerContrasena` | `Usuario` | `{"contrasena":"la anterior (no se guarda)"}` → `{"contrasena":"una nueva (no se guarda)","iniciadoPor":…,"sesionesCerradas":…}` |
 | El usuario cambia su contraseña escribiendo la actual | `CambiarContrasena` | `Usuario` | Igual que el anterior, con `"iniciadoPor":"PropioUsuario"` |
+| Una orden de compra cambia de estado (negocio) | `CambiarEstadoOrden` | `OrdenDeCompra` | `{"estado":"Borrador","proveedor":…}` → `{"estado":"Enviada","proveedor":…}`; al recibirla, también `"entradas":[{"sku":…,"cantidad":…}]` |
+| Ajuste de existencia por conteo físico (negocio) | `AjustarExistencia` | `Producto` | `{"existencia":…,"sku":…}` → `{"existencia":…,"sku":…,"motivo":…,"autorizadoPor":…}` |
 
 `iniciadoPor` dice quién inició el restablecimiento. Es `PropioUsuario` si el usuario pidió el código, y `Administrador` si el código se lo mandó un Administrador al forzarlo, aunque quien escriba la contraseña nueva sea el usuario (el código guarda quién lo pidió). Ningún registro guarda la contraseña, su hash ni el código: el campo `contrasena` solo dice qué pasó con ella.
 
 Un cambio que se rechaza (400, 403 o 409) no deja registro, porque el registro se guarda junto con el cambio.
 
+Las dos últimas filas son el **rastro del negocio** («las acciones importantes de tu dominio quedan en Auditoría», en el diseño de componentes): los cambios de estado de la orden y los ajustes, que corrigen la existencia a mano. `autorizadoPor` dice si el ajuste se pudo hacer por el rol de Administrador o por un permiso aprobado en Gestión de permisos. Las salidas y las entradas ya dejan su movimiento de existencia, y registrar proveedores o productos no cambia nada que haya que reconstruir.
+
 ### Decisiones de diseño
 
-- **Dónde se escribe el registro, para que no pueda quedar un cambio sin él.** En el mismo guardado que el cambio. La tabla `auditoria.historial` está mapeada en el contexto de cada pieza auditada (Control de acceso, Gestión de permisos y Documentos). Cada una agrega el registro con `HistorialAuditoria.Auditar(...)` y lo guarda con el mismo `SaveChanges` que el cambio, o dentro de la misma transacción. Si el cambio falla, el registro tampoco queda; si se guarda, el registro también. Solo la pieza de Auditoría crea la tabla, en sus migraciones; las demás la dejan fuera de las suyas.
+- **Dónde se escribe el registro, para que no pueda quedar un cambio sin él.** En el mismo guardado que el cambio. La tabla `auditoria.historial` está mapeada en el contexto de cada pieza auditada (Control de acceso, Gestión de permisos, Documentos y el módulo de negocio). Cada una agrega el registro con `HistorialAuditoria.Auditar(...)` y lo guarda con el mismo `SaveChanges` que el cambio, o dentro de la misma transacción. Si el cambio falla, el registro tampoco queda; si se guarda, el registro también. Solo la pieza de Auditoría crea la tabla, en sus migraciones; las demás la dejan fuera de las suyas.
 - **Cómo se representan el valor anterior y el nuevo.** Como JSON con nombres de campo y solo lo que cambió, no la entidad entera: se ve qué cambió sin comparar todo y no se copian datos que no hacen falta. Nunca están vacíos: si la entidad no existía, el anterior dice `{"estado":"No existía"}`, como el `/dev/null` en el diff de un archivo nuevo en git.
-- **Cómo el Core no depende del negocio (RD-03).** La pieza no conoce ninguna entidad: guarda el nombre de la entidad y su id como texto. No referencia a ninguna otra pieza; son las demás las que la referencian para escribir (si dependiera de Control de acceso habría un ciclo, porque Control de acceso escribe en ella). Las entidades que acepta el filtro y el desfase del día del negocio se los pasa el host al arrancar, igual que le pasa a Gestión de permisos el catálogo de permisos. Si el negocio quisiera auditar sus órdenes, referenciaría a la pieza él mismo, y el Core seguiría sin saber que existen.
+- **Cómo el Core no depende del negocio (RD-03).** La pieza no conoce ninguna entidad: guarda el nombre de la entidad y su id como texto. No referencia a ninguna otra pieza; son las demás las que la referencian para escribir (si dependiera de Control de acceso habría un ciclo, porque Control de acceso escribe en ella). Las entidades que acepta el filtro y el desfase del día del negocio se los pasa el host al arrancar, igual que le pasa a Gestión de permisos el catálogo de permisos. Así audita el negocio sus órdenes y sus ajustes: [`Inventario.Negocio`](backend/src/Inventario.Negocio/AuditoriaNegocio.cs) referencia a la pieza (la dependencia va del negocio al Core) y el host agrega `OrdenDeCompra` y `Producto` a las entidades del filtro. El Core sigue sin saber que existen.
 - **Inmutable (RF-AUD-06), en tres capas.** No hay ninguna operación de edición ni de borrado: ni en la pieza (su única interfaz, `IConsultaAuditoria`, solo consulta) ni en la API (`GET /api/auditoria` es su única ruta). Si algún código lo intentara, el contexto se niega a guardar un registro modificado o borrado ([`GuardaHistorial.cs`](backend/src/Inventario.Core.Auditoria/GuardaHistorial.cs)). Y en PostgreSQL un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` sobre la tabla, vengan de donde vengan ([migración](backend/src/Inventario.Core.Auditoria/Migraciones/20261122172945_Inicial.cs)). Esa migración tampoco se puede deshacer: su `Down` se niega, porque deshacerla borraría el historial.
 - **Fecha y hora (RD-11).** Salen del mismo reloj del sistema que usa el cambio, en UTC y con microsegundos, así que el `fechaHora` de un registro es exactamente el `resueltaEn`, `subidoEn` o `eliminadoEn` de la entidad. Los filtros `desde` y `hasta` cortan los días en hora de Santo Domingo, igual que los [reportes](#reportes).
 - **Solo el Administrador (RF-AUD-07, RD-06).** La regla vive en la pieza. `Operaciones.cs` exige la sesión (`ConsultarAuditoria`) y la consulta rechaza con 403 a quien no sea Administrador, como hace el negocio con `AjustarExistencia`. Así la regla está en un solo lugar y su prueba corre sin levantar la API.
@@ -433,7 +437,7 @@ Un cambio que se rechaza (400, 403 o 409) no deja registro, porque el registro s
 | Filtro | Qué deja | Ejemplo |
 |---|---|---|
 | `usuario` | Lo que hizo un usuario: su id o su correo. | `?usuario=1` o `?usuario=admin@inventario.local` |
-| `entidad` | Un tipo de entidad: `Usuario`, `SolicitudPermiso` o `Documento` (sin importar mayúsculas). | `?entidad=Documento` |
+| `entidad` | Un tipo de entidad: `Usuario`, `SolicitudPermiso`, `Documento`, `OrdenDeCompra` o `Producto` (sin importar mayúsculas). | `?entidad=Documento` |
 | `entidadId` | Una sola cosa, junto con `entidad`: su historia completa, como `git log -- archivo`. | `?entidad=Usuario&entidadId=3` |
 | `desde`, `hasta` | Días `AAAA-MM-DD` del calendario del negocio (Santo Domingo, UTC−4), los dos completos. Se puede usar uno solo. | `?desde=2026-11-01&hasta=2026-11-30` |
 
@@ -596,18 +600,18 @@ Resultado: solo lo que hizo hoy el Administrador sobre usuarios (los cambios de 
 
 ```bash
 curl -s -w ' [%{http_code}]\n' "$API/auditoria?desde=2026-13-01" -H "$A"
-curl -s -w ' [%{http_code}]\n' "$API/auditoria?entidad=Producto" -H "$A"
+curl -s -w ' [%{http_code}]\n' "$API/auditoria?entidad=Cliente" -H "$A"
 curl -s -w ' [%{http_code}]\n' "$API/auditoria?usuario=abc" -H "$A"
 curl -s -w ' [%{http_code}]\n' "$API/auditoria?desde=2026-11-30&hasta=2026-11-01" -H "$A"
 ```
 
-Resultado: cuatro 400, cada uno con su mensaje: «La fecha desde «2026-13-01» no es válida. Usa el formato AAAA-MM-DD…», «La entidad «Producto» no existe en el historial. Usa una de estas: Documento, SolicitudPermiso, Usuario.», «El filtro usuario «abc» no es válido…» y «La fecha desde (2026-11-30) es posterior a hasta (2026-11-01). Invierte las fechas.».
+Resultado: cuatro 400, cada uno con su mensaje: «La fecha desde «2026-13-01» no es válida. Usa el formato AAAA-MM-DD…», «La entidad «Cliente» no existe en el historial. Usa una de estas: Documento, OrdenDeCompra, Producto, SolicitudPermiso, Usuario.», «El filtro usuario «abc» no es válido…» y «La fecha desde (2026-11-30) es posterior a hasta (2026-11-01). Invierte las fechas.».
 
 **15. Un Estándar no consulta el historial (RF-AUD-07, RD-06).** Eva arma la petición a mano:
 
 ```bash
 curl -s -w ' [%{http_code}]\n' $API/auditoria -H "$E"
-curl -s -w ' [%{http_code}]\n' "$API/auditoria?entidad=Producto" -H "$E"
+curl -s -w ' [%{http_code}]\n' "$API/auditoria?entidad=Cliente" -H "$E"
 curl -s -w ' [%{http_code}]\n' $API/auditoria
 ```
 
@@ -626,7 +630,35 @@ grep -rnE "Map(Get|Post|Put|Patch|Delete)" backend/src/Inventario.Api/Auditoria
 
 Resultado: 405 «Esta ruta no acepta ese método HTTP.» dos veces; las tres órdenes de `psql` fallan con `ERROR:  El historial de auditoría no se modifica ni se borra (RF-AUD-06).`; y el único endpoint de la pieza es un `MapGet`. Ni siquiera desde la base se puede cambiar: solo se pueden agregar filas.
 
-**17. El historial sobrevive a `docker compose down` (RD-09):**
+**17. El negocio deja rastro: cambios de estado de una orden.** El Administrador arma una orden y la envía; Eva la recibe e intenta cancelarla después:
+
+```bash
+PROV=$(curl -s $API/proveedores -H "$A" -H "$J" -d '{"nombre":"Molinos del Norte"}' | primer_id)
+PROD=$(curl -s $API/productos -H "$A" -H "$J" -d '{"nombre":"Arroz selecto","sku":"AUD-1","unidadMedida":"saco","puntoReorden":5}' | primer_id)
+ORD=$(curl -s $API/ordenes -H "$A" -H "$J" -d "{\"proveedorId\":$PROV}" | primer_id)
+curl -s $API/ordenes/$ORD/lineas -H "$A" -H "$J" -d "{\"productoId\":$PROD,\"cantidad\":25,\"costoUnitario\":850}" | grep -o '"mensaje":"[^"]*"'
+curl -s $API/ordenes/$ORD/estado -H "$A" -H "$J" -d '{"hacia":"Enviada"}' | grep -o '"mensaje":"[^"]*"'
+curl -s $API/ordenes/$ORD/estado -H "$E" -H "$J" -d '{"hacia":"Recibida"}' | grep -o '"mensaje":"[^"]*"'
+curl -s -w ' [%{http_code}]\n' $API/ordenes/$ORD/estado -H "$E" -H "$J" -d '{"hacia":"Cancelada"}'
+historial "entidad=OrdenDeCompra&entidadId=$ORD"
+```
+
+Resultado: «La orden pasó de Borrador a Enviada.», «La orden pasó de Enviada a Recibida.» y un 409 «Una orden recibida no se puede cancelar…». En el historial, `"total":2`: primero el de Eva, `"usuarioCorreo":"eva@ejemplo.com","usuarioRol":"Estándar","accion":"CambiarEstadoOrden","entidad":"OrdenDeCompra"`, de `{"estado":"Enviada","proveedor":"Molinos del Norte"}` a `{"estado":"Recibida","proveedor":"Molinos del Norte","entradas":[{"sku":"AUD-1","cantidad":25}]}` (lo que entró al inventario), y debajo el del Administrador, de `{"estado":"Borrador","proveedor":"Molinos del Norte"}` a `{"estado":"Enviada","proveedor":"Molinos del Norte"}`. La cancelación rechazada no dejó registro. Agregar líneas no se audita: mientras la orden está en Borrador es un borrador.
+
+**18. El negocio deja rastro: ajustes de existencia.** Eva no tiene el permiso de ajuste y se le rechaza; el Administrador ajusta; Eva pide el permiso, el Administrador lo aprueba y Eva ajusta con la misma sesión:
+
+```bash
+curl -s -w ' [%{http_code}]\n' $API/productos/$PROD/ajuste -H "$E" -H "$J" -d '{"existenciaContada":24,"motivo":"Saco roto"}'
+curl -s $API/productos/$PROD/ajuste -H "$A" -H "$J" -d '{"existenciaContada":24,"motivo":"Saco roto"}' | grep -o '"mensaje":"[^"]*"'
+SOL3=$(curl -s $API/solicitudes -H "$E" -H "$J" -d '{"permiso":"AjustarExistencia"}' | primer_id)
+curl -s -X POST $API/solicitudes/$SOL3/aprobar -H "$A" | grep -o '"mensaje":"[^"]*"'
+curl -s $API/productos/$PROD/ajuste -H "$E" -H "$J" -d '{"existenciaContada":23,"motivo":"Otro saco roto"}' | grep -o '"mensaje":"[^"]*"'
+historial "entidad=Producto&entidadId=$PROD"
+```
+
+Resultado: un 403 para Eva («Ajustar la existencia es solo para: Administrador…»), que no deja registro; «Existencia ajustada. Existencia de Arroz selecto: 24.» para el Administrador; «Solicitud aprobada…»; y «Existencia ajustada. Existencia de Arroz selecto: 23.» para Eva. En el historial, `"total":2`: arriba el de Eva, `"usuarioCorreo":"eva@ejemplo.com","usuarioRol":"Estándar","accion":"AjustarExistencia","entidad":"Producto"`, de `{"existencia":24,"sku":"AUD-1"}` a `{"existencia":23,"sku":"AUD-1","motivo":"Otro saco roto","autorizadoPor":"Permiso AjustarExistencia aprobado"}`; debajo el del Administrador, de `{"existencia":25,"sku":"AUD-1"}` a `{"existencia":24,"sku":"AUD-1","motivo":"Saco roto","autorizadoPor":"Rol Administrador"}`. `autorizadoPor` dice por qué se pudo hacer el ajuste: el rol, o el permiso que aprobó Gestión de permisos. Las salidas del día a día no se auditan: su rastro es el [historial de movimientos](#funcionalidad-5-salidas-e-historial-de-movimientos).
+
+**19. El historial sobrevive a `docker compose down` (RD-09):**
 
 ```bash
 historial "" | grep -o '"total":[0-9]*'
@@ -765,7 +797,7 @@ Los datos viven en dos volúmenes con nombre, fuera de la imagen y de los conten
 
 `docker volume ls` muestra los dos volúmenes (`<carpeta>_datos-postgres` y `<carpeta>_documentos`). Para ver los archivos guardados: `docker compose exec -T api sh -c 'ls -l $DOCUMENTOS_CARPETA'`. Cada archivo tiene un nombre que genera la aplicación; el nombre original está en la tabla `documentos.documentos`.
 
-`docker compose restart` también lo conserva todo. El historial de auditoría también vive en `datos-postgres` (esquema `auditoria`): el [paso 17 de Auditoría](#cómo-provocar-cada-evento-y-consultar-el-historial) lo comprueba con `docker compose down` y `up`.
+`docker compose restart` también lo conserva todo. El historial de auditoría también vive en `datos-postgres` (esquema `auditoria`): el [paso 19 de Auditoría](#cómo-provocar-cada-evento-y-consultar-el-historial) lo comprueba con `docker compose down` y `up`.
 
 ### 8. Módulo de negocio: inventario (RF-NEG-02 a 06 y 09)
 
