@@ -279,8 +279,9 @@ Pieza 4 del Core ([`Inventario.Core.Notificaciones`](backend/src/Inventario.Core
 | Se crea una solicitud de permiso (RF-NOT-01) | Cada Administrador **activo**, y nadie más | `ServicioSolicitudes.CrearAsync` (Gestión de permisos) |
 | Se aprueba o se rechaza una solicitud (RF-NOT-02) | El solicitante: «aprobada» o «rechazada» y, si se rechazó, el motivo | `ServicioSolicitudes.AprobarAsync` y `RechazarAsync` |
 | **Evento del negocio:** se recibe una orden de compra, Enviada → Recibida (RF-NOT-03, RF-NEG-07) | Cada Administrador activo: número de la orden, proveedor, productos y total. La existencia ya cambió. | `ServicioOrdenes.CambiarEstadoAsync` (módulo de negocio) |
+| **Evento del negocio:** un producto queda por debajo de su punto de reorden por una salida o un ajuste (RF-NOT-03, RF-NEG-07, criterios N-16 a N-20) | Cada Administrador activo: «Stock bajo: …», quién lo dejó así, cuánto queda y el punto de reorden. Se avisa al **cruzar** el punto, no en cada salida mientras siga bajo; si se repone y vuelve a bajar, avisa otra vez. | `ServicioExistencias.RegistrarSalidaAsync` y `AjustarAsync` (módulo de negocio) |
 
-Una operación que se rechaza (por ejemplo, rechazar sin motivo) no avisa a nadie. Quiénes son los Administradores activos se le pregunta a Control de acceso con `IDirectorioUsuarios`; las otras piezas avisan con `INotificador`.
+Una operación que se rechaza (por ejemplo, rechazar sin motivo, o una salida mayor que la existencia) no avisa a nadie. Si dos salidas llegan a la vez, una se guarda y la otra recibe 409 (la existencia cambió mientras tanto), así que el aviso de stock bajo sale una sola vez. Quiénes son los Administradores activos se le pregunta a Control de acceso con `IDirectorioUsuarios`; las otras piezas avisan con `INotificador`.
 
 | Operación | Endpoint | Quién |
 |---|---|---|
@@ -343,6 +344,9 @@ Se ven tres «Cuenta activada. Ya puedes iniciar sesión.», el cambio de rol de
 | …le llega otra notificación | `SOL3=$(curl -s $API/solicitudes -H "$EL" -H "$J" -d '{"permiso":"ReactivarUsuario"}' \| primer_id); echo; curl -s -X POST $API/solicitudes/$SOL3/rechazar -H "$AD" -H "$J" -d '{"motivo":"Tampoco"}'; echo; bandeja $TOKEN_ELENA "?estado=NoLeidas"` | En su bandeja: «…fue rechazada: ReactivarUsuario», «… Motivo: Tampoco». |
 | …y no se encoló ningún correo para ella | `curl -s $API/cola-correos -H "$AD" \| grep -o '"destinatario":"elena@ejemplo.com"' \| wc -l` | El mismo número de antes. Los Administradores sí recibieron su correo de «Nueva solicitud de permiso: ReactivarUsuario»: la preferencia es de cada usuario. |
 | Consultar la cola (RF-NOT-11) | `curl -s $API/cola-correos -H "$AD"; echo; curl -s -w ' [%{http_code}]\n' $API/cola-correos -H "$EL"` | Administrador: `{"pendientes":…,"enviados":…,"fallidos":…,"correos":[{"id":…,"destinatario":…,"asunto":…,"estado":"Enviado","intentos":1,"creadoEn":…,"ultimoIntentoEn":…,"enviadoEn":…,"ultimoError":null},…]}`, sin el cuerpo de los correos. Elena: 403. |
+| **Aviso de stock bajo** (RF-NOT-03, criterio N-16): Pablo saca 6 de los 10 sacos de arroz (punto de reorden 5) | `curl -s $API/productos/$PROD/salidas -H "$PA" -H "$J" -d '{"cantidad":6,"motivo":"Venta"}' \| grep -o '"mensaje":"[^"]*"'; bandeja $TOKEN_ROSA "?estado=NoLeidas" \| grep -o '"titulo":"Stock bajo[^"]*","mensaje":"[^"]*"'` | «Salida registrada. Existencia de Arroz: 4.» y, en la bandeja de Rosa (y en la del Administrador), «Stock bajo: Arroz», «Pablo registró una salida de 6 saco (Venta). Quedan 4 saco de Arroz (ARR-N1) y su punto de reorden es 5: hay que pedirlo.» Pablo y Elena no reciben nada. |
+| …mientras siga bajo no se repite (N-17) | `curl -s $API/productos/$PROD/salidas -H "$PA" -H "$J" -d '{"cantidad":1,"motivo":"Venta"}' \| grep -o '"mensaje":"[^"]*"'; bandeja $TOKEN_ROSA \| grep -o '"titulo":"Stock bajo' \| wc -l` | «Salida registrada. Existencia de Arroz: 3.» y `1`: sigue habiendo un solo aviso de stock bajo. |
+| …y vuelve a avisar si se repone y baja otra vez (N-19) | `curl -s $API/productos/$PROD/ajuste -H "$AD" -H "$J" -d '{"existenciaContada":10,"motivo":"Conteo"}' \| grep -o '"mensaje":"[^"]*"'; curl -s $API/productos/$PROD/salidas -H "$PA" -H "$J" -d '{"cantidad":8,"motivo":"Venta"}' \| grep -o '"mensaje":"[^"]*"'; bandeja $TOKEN_ROSA \| grep -o '"titulo":"Stock bajo' \| wc -l` | «Existencia ajustada. Existencia de Arroz: 10.» (subir no avisa), «Salida registrada. Existencia de Arroz: 2.» y `2`: volvió a cruzar el punto. |
 
 ### Cómo provocar un fallo de envío
 
@@ -919,6 +923,8 @@ Si en lugar de aprobar la solicitud un Administrador la rechaza (sección 9), el
 | Para comprobar | Haz esto | Resultado esperado |
 |---|---|---|
 | Productos por debajo de su punto de reorden | `curl -s $API/productos/stock-bajo -H "$E"` | Solo el arroz (existencia 3, punto de reorden 5), con `"stockBajo":true`. El aceite (20 de 12) no sale. |
+
+Además del listado, cuando un producto cruza su punto de reorden hacia abajo los Administradores reciben un aviso en su bandeja y por correo: ver [Notificaciones](#notificaciones). En la pantalla `/productos` los productos con stock bajo salen marcados, y la portada los cuenta.
 
 #### Funcionalidad 8: cotizar una orden en otra moneda (API externa)
 
