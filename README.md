@@ -188,6 +188,20 @@ Todas van en `.env`, que nunca se sube al repositorio (`.gitignore` lo excluye).
 
 Si falta una variable obligatoria, `docker compose` se detiene y dice cuál. Solo el enviador recibe las variables `SMTP_*`, así que una operación de la API nunca habla con el servidor de correo; y solo la API recibe `TASA_CAMBIO_API_CLAVE`.
 
+### Datos de demostración
+
+Con la aplicación recién levantada no hay datos de negocio. Para mostrarla con datos, en Git Bash y desde la carpeta del repositorio:
+
+```bash
+bash scripts/datos-demo.sh
+```
+
+El script ([`scripts/datos-demo.sh`](scripts/datos-demo.sh)) usa **solo la API**, con las mismas reglas que la aplicación: no escribe en la base. Crea dos usuarios Estándar, Marta (`marta@ejemplo.com`) y Julio (`julio@ejemplo.com`), los dos con la contraseña `demo1234`, y los activa con el enlace que les llega a Mailpit. Después crea 3 proveedores, 8 productos y 5 órdenes de compra (2 Recibidas, 1 Enviada, 1 en Borrador armada por Marta y 1 Cancelada), registra ventas que dejan el aceite y los espaguetis por debajo de su punto de reorden (los Administradores reciben el aviso), hace un ajuste de la sal y deja a Marta pidiendo el permiso `AjustarExistencia`. Tarda unos 30 segundos y al final dice con qué usuarios entrar.
+
+Se puede correr otra vez: si los datos ya están, lo dice y no toca nada. Si cambiaste el Administrador o el puerto en `.env`, pásalos: `ADMIN_CORREO=… ADMIN_CONTRASENA=… BASE=http://localhost:8080 bash scripts/datos-demo.sh`. Para volver a empezar con la base vacía: `docker compose down -v` y `docker compose up -d`.
+
+Las secciones de abajo («Cómo provocar cada criterio…», Auditoría, Notificaciones) crean sus propios datos y suponen una base vacía: no las mezcles con los datos de demostración.
+
 ### Correo real (Gmail)
 
 Para que los correos lleguen a una bandeja real (por ejemplo, al registrarte con tu propio correo), usa una cuenta de Gmail con verificación en dos pasos:
@@ -1296,6 +1310,7 @@ Sobre los defectos 2 y 5: la suite los detecta sin importar si la transición ag
 ├── docker-compose.pruebas.yml          # las pruebas, sin .env
 ├── .env.example                        # todas las variables, con valores de ejemplo
 ├── AGENTS.md                           # contexto para el agente de código: cómo correr, probar y qué no tocar
+├── scripts/datos-demo.sh              # datos de demostración, cargados por la API
 ├── backend/
 │   ├── Inventario.slnx                 # solución .NET 10
 │   ├── src/
@@ -1320,7 +1335,7 @@ Sobre los defectos 2 y 5: la suite los detecta sin importar si la transición ag
 │       ├── Inventario.Negocio.Pruebas/        # máquina de estados de la orden, servicios del negocio y cliente de la API
 │       └── Inventario.Integracion.Pruebas/    # negocio + Gestión de permisos + Control de acceso reales
 ├── frontend/                           # React 19 + TypeScript + Vite; nginx.conf
-└── docs/                               # máquina de estados, criterios de notificaciones y reportes, y bitácoras
+└── docs/                               # máquina de estados, criterios, bitácoras, matriz de trazabilidad y ADRs (docs/adr/)
 ```
 
 ## Tecnologías
@@ -1338,6 +1353,8 @@ Sobre los defectos 2 y 5: la suite los detecta sin importar si la transición ag
 En la declaración de la semana 1 el stack decía .NET 9. Se cambió a **.NET 10**, la versión LTS actual: el soporte de .NET 9 termina el 10 de noviembre de 2026, antes de que acabe el cuatrimestre.
 
 ## Notas de diseño
+
+Las decisiones que más pesan están registradas una por una, con su contexto y las alternativas que se descartaron, en [`docs/adr/`](docs/adr/README.md) (ADR-001 a 007). Esta lista es el resumen.
 
 - **La lógica no vive en los endpoints (RD-02):** los endpoints solo traducen HTTP. Las reglas están en los servicios de cada pieza, que devuelven un resultado con un mensaje controlado.
 - **Errores (RD-08):** toda respuesta de error es un ProblemDetails en español, sin trazas, rutas ni consultas.
