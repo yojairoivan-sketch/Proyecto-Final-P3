@@ -26,6 +26,11 @@ Usuarios de referencia: **A1** y **A2** son Administradores activos; **E1** y **
 | N-13 | RD-06 | — | cualquiera de las operaciones de notificaciones sin sesión | 401. |
 | N-14 | RF-NOT-01, RF-GP-01 | E1 sin solicitudes | E1 manda **dos** `POST /api/solicitudes` iguales **a la vez** (`curl -Z`) | una responde 201 y la otra 409; E1 tiene **una** solicitud; A1 y A2 reciben **un** aviso y **un** correo cada uno. *(Agregado en la Asignación 3, hallazgo 2.)* |
 | N-15 | RF-NOT-07, RD-07 | E1 nunca cambió sus preferencias | E1 manda dos `PUT /api/notificaciones/preferencias` a la vez | las dos responden 200 (nunca 500) y queda una sola preferencia. *(Agregado en la Asignación 3, hallazgo 4.)* |
+| N-16 | RF-NOT-03, RF-NEG-07 | un producto con existencia 8 y punto de reorden 5 | E1 registra una salida de 4 (queda 4, por debajo del punto) | A1 y A2 tienen cada uno **una** notificación nueva sin leer que nombra el producto, su SKU, la existencia que queda (4) y el punto de reorden (5); AX, E1 y E2 no tienen ninguna nueva. El aviso llega también por correo (N-10). *(Agregado en el proyecto final: aviso de stock bajo.)* |
+| N-17 | RF-NOT-03 | un producto que **ya** está por debajo de su punto (existencia 4, punto 5), y ya se avisó | E1 registra otra salida de 1 | nadie recibe una notificación nueva: se avisa al **cruzar** el punto, no en cada salida mientras siga bajo. |
+| N-18 | RF-NOT-03, RD-07 | un producto con existencia 8 y punto 5 | E1 intenta una salida que se rechaza (de 20, mayor que la existencia; o de 0) | la existencia no cambia y nadie recibe una notificación nueva. |
+| N-19 | RF-NOT-03 | un producto con existencia 8 y punto 5 | A1 lo ajusta a 2 (conteo físico); después lo ajusta a 10; después una salida lo deja en 3 | el primer ajuste avisa (cruza hacia abajo), el segundo no (sube), y la salida avisa otra vez (vuelve a cruzar). Recibir una orden que sube la existencia nunca avisa. |
+| N-20 | RF-NOT-03, RF-NOT-01 | un producto con existencia 8 y punto 5 | E1 y E2 registran **a la vez** una salida de 4 cada uno | una se guarda y la otra se rechaza con 409 (la existencia cambió mientras tanto); la existencia queda en 4 y A1 y A2 reciben **un** aviso cada uno, nunca dos. |
 
 ## Cola de correos
 
