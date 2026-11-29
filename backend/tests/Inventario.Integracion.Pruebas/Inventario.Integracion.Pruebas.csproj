@@ -29,6 +29,8 @@
     <ProjectReference Include="..\..\src\Inventario.Core.Notificaciones\Inventario.Core.Notificaciones.csproj" />
     <ProjectReference Include="..\..\src\Inventario.Core.ColaCorreos\Inventario.Core.ColaCorreos.csproj" />
     <ProjectReference Include="..\..\src\Inventario.Negocio\Inventario.Negocio.csproj" />
+    <!-- Para ArquitecturaPruebas (RD-03): los siete ensamblados del Core tienen que estar junto a las pruebas. -->
+    <ProjectReference Include="..\..\src\Inventario.Core.Documentos\Inventario.Core.Documentos.csproj" />
   </ItemGroup>
 
 </Project>
