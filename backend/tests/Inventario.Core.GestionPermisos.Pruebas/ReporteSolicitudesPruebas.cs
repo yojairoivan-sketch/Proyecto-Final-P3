@@ -28,6 +28,7 @@ public sealed class ReporteSolicitudesPruebas
 
     [Fact]
     [Trait("Requisito", "RF-REP-01")]
+    [Trait("Requisito", "RF-REP-03")]
     public async Task ElAdministradorVeLasSolicitudesAgrupadasPorMesYEstadoConMenosFilasQueSolicitudes()
     {
         // Preparar

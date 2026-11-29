@@ -8,6 +8,8 @@ public sealed class ContrasenasPruebas : IDisposable
     public void Dispose() => entorno.Dispose();
 
     [Fact]
+    [Trait("Requisito", "RF-CA-09")]
+    [Trait("Requisito", "RF-CA-10")]
     public async Task LaRecuperacionRespondeIgualExistaONoElCorreo()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -22,6 +24,8 @@ public sealed class ContrasenasPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-11")]
+    [Trait("Requisito", "RF-CA-12")]
     public async Task ElCodigoCambiaLaContrasenaUnaSolaVezYCierraLasSesiones()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -40,6 +44,7 @@ public sealed class ContrasenasPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-11")]
     public async Task UnCodigoVencidoNoCambiaLaContrasena()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -54,6 +59,7 @@ public sealed class ContrasenasPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-14")]
     public async Task LaContrasenaNuevaPasaPorLaPolitica()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -65,6 +71,7 @@ public sealed class ContrasenasPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-22")]
     public async Task ElCambioConSesionExigeLaContrasenaActual()
     {
         var id = await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -76,6 +83,7 @@ public sealed class ContrasenasPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-22")]
     public async Task ElCambioConSesionCierraTodasLasSesiones()
     {
         var id = await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -88,6 +96,7 @@ public sealed class ContrasenasPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-13")]
     public async Task ElRestablecimientoForzadoInvalidaLaContrasenaYEncolaUnCodigo()
     {
         var id = await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");

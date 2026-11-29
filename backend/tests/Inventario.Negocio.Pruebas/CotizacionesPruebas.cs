@@ -143,6 +143,7 @@ public sealed class CotizacionesPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-NEG-06")]
     public async Task SinSesionNoSeCotiza()
     {
         // Preparar

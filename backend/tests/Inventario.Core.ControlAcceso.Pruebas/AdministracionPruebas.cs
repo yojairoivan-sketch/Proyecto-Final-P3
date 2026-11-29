@@ -13,6 +13,7 @@ public sealed class AdministracionPruebas : IDisposable
     public void Dispose() => entorno.Dispose();
 
     [Fact]
+    [Trait("Requisito", "RF-CA-21")]
     public void ElListadoNoTieneCamposParaHashesNiTokens()
     {
         var campos = typeof(UsuarioListado).GetProperties().Select(p => p.Name).ToList();
@@ -23,6 +24,7 @@ public sealed class AdministracionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-21")]
     public async Task ElListadoMuestraRolYEstado()
     {
         await entorno.CrearAdministradorAsync("admin@ejemplo.com");
@@ -38,6 +40,7 @@ public sealed class AdministracionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-08")]
     public async Task CambiaElRolYRechazaUnRolDesconocido()
     {
         await entorno.CrearAdministradorAsync("admin@ejemplo.com");
@@ -49,6 +52,7 @@ public sealed class AdministracionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-08")]
     public async Task NoSeLeQuitaElRolAlUltimoAdministrador()
     {
         var admin = await entorno.CrearAdministradorAsync("admin@ejemplo.com");
@@ -60,6 +64,7 @@ public sealed class AdministracionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-20")]
     public async Task UnAdministradorNoPuedeDesactivarseASiMismo()
     {
         var admin = await entorno.CrearAdministradorAsync("admin@ejemplo.com");
@@ -71,6 +76,7 @@ public sealed class AdministracionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-20")]
     public async Task DesactivarCierraLasSesionesEImpideEntrarHastaReactivar()
     {
         var admin = await entorno.CrearAdministradorAsync("admin@ejemplo.com");
