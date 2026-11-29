@@ -324,7 +324,7 @@ API=http://localhost:8080/api; J='Content-Type: application/json'
 token() { curl -s $API/acceso/sesion -H "$J" -d "{\"correo\":\"$1\",\"contrasena\":\"$2\"}" | sed -nE 's/.*"token":"([^"]+)".*/\1/p'; }
 cuenta() {
   curl -s $API/acceso/registro -H "$J" -d "{\"nombre\":\"$1\",\"correo\":\"$2\",\"contrasena\":\"clave1234\"}"; echo
-  for i in $(seq 20); do ID=$(curl -s "http://localhost:8080/correo/api/v1/search?query=to:$2" | grep -o '"ID":"[^"]*"' | head -1 | cut -d'"' -f4); [ -n "$ID" ] && break; sleep 1; done
+  for i in $(seq 60); do ID=$(curl -s "http://localhost:8080/correo/api/v1/search?query=to:$2" | grep -o '"ID":"[^"]*"' | head -1 | cut -d'"' -f4); [ -n "$ID" ] && break; sleep 1; done
   curl -s $API/acceso/activar -H "$J" -d "{\"token\":\"$(curl -s http://localhost:8080/correo/view/$ID.txt | grep -o 'token=[A-Za-z0-9_-]*' | cut -d= -f2)\"}"; echo
 }
 primer_id() { tee /dev/stderr | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2; }
@@ -471,7 +471,7 @@ Un filtro inválido responde 400 con un mensaje que dice qué corregir (RD-07): 
 API=http://localhost:8080/api; J='Content-Type: application/json'; CORREO=http://localhost:8080/correo
 token() { curl -s $API/acceso/sesion -H "$J" -d "{\"correo\":\"$1\",\"contrasena\":\"$2\"}" | sed -nE 's/.*"token":"([^"]+)".*/\1/p'; }
 ultimo_correo() { curl -s "$CORREO/api/v1/search?query=to:$1" | grep -o '"ID":"[^"]*"' | head -1 | cut -d'"' -f4; }
-esperar_correo() { for i in $(seq 30); do ID=$(ultimo_correo $1); [ -n "$ID" ] && [ "$ID" != "${2:-}" ] && break; sleep 1; done; curl -s $CORREO/view/$ID.txt; }
+esperar_correo() { for i in $(seq 60); do ID=$(ultimo_correo $1); [ -n "$ID" ] && [ "$ID" != "${2:-}" ] && break; sleep 1; done; curl -s $CORREO/view/$ID.txt; }
 cuenta() { curl -s $API/acceso/registro -H "$J" -d "{\"nombre\":\"$1\",\"correo\":\"$2\",\"contrasena\":\"clave1234\"}"; echo; curl -s $API/acceso/activar -H "$J" -d "{\"token\":\"$(esperar_correo $2 | grep -o 'token=[A-Za-z0-9_-]*' | cut -d= -f2)\"}"; echo; }
 codigo() { esperar_correo $1 $2 | grep -o 'codigo=[A-Za-z0-9_-]*' | head -1 | cut -d= -f2; }
 historial() { curl -s "$API/auditoria?$1" -H "$A"; echo; }
@@ -567,7 +567,7 @@ historial "entidad=Usuario&entidadId=$EVA"
 TOKEN_EVA=$(token eva@ejemplo.com otra12345); E="Authorization: Bearer $TOKEN_EVA"
 ```
 
-Resultado: dos registros más. Primero, el de Eva al usar el código: `"accion":"RestablecerContrasena"` con `"iniciadoPor":"Administrador"`, porque el código lo pidió el Administrador. Debajo, el del Administrador: `"usuarioCorreo":"admin@inventario.local","accion":"ForzarRestablecimiento"` con `"valorNuevo":{"contrasena":"anulada hasta que el usuario defina otra con el código que recibe por correo","iniciadoPor":"Administrador","sesionesCerradas":0}`.
+Resultado: dos registros más. Primero, el de Eva al usar el código: `"accion":"RestablecerContrasena"` con `"iniciadoPor":"Administrador"`, porque el código lo pidió el Administrador. Debajo, el del Administrador: `"usuarioCorreo":"admin@inventario.local","usuarioRol":"Administrador","accion":"ForzarRestablecimiento"` con `"valorNuevo":{"contrasena":"anulada hasta que el usuario defina otra con el código que recibe por correo","iniciadoPor":"Administrador","sesionesCerradas":0}`.
 
 **9. Ningún registro guarda una contraseña ni un código (RF-AUD-05):**
 
@@ -1053,7 +1053,7 @@ API=http://localhost:8080/api; J='Content-Type: application/json'
 token() { curl -s $API/acceso/sesion -H "$J" -d "{\"correo\":\"$1\",\"contrasena\":\"$2\"}" | sed -nE 's/.*"token":"([^"]+)".*/\1/p'; }
 cuenta() {
   curl -s $API/acceso/registro -H "$J" -d "{\"nombre\":\"$1\",\"correo\":\"$2\",\"contrasena\":\"clave1234\"}"; echo
-  for i in $(seq 20); do ID=$(curl -s "http://localhost:8080/correo/api/v1/search?query=to:$2" | grep -o '"ID":"[^"]*"' | head -1 | cut -d'"' -f4); [ -n "$ID" ] && break; sleep 1; done
+  for i in $(seq 60); do ID=$(curl -s "http://localhost:8080/correo/api/v1/search?query=to:$2" | grep -o '"ID":"[^"]*"' | head -1 | cut -d'"' -f4); [ -n "$ID" ] && break; sleep 1; done
   curl -s $API/acceso/activar -H "$J" -d "{\"token\":\"$(curl -s http://localhost:8080/correo/view/$ID.txt | grep -o 'token=[A-Za-z0-9_-]*' | cut -d= -f2)\"}"; echo
 }
 cuenta Ana ana@ejemplo.com; cuenta Beto beto@ejemplo.com
