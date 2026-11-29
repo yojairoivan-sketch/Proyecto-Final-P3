@@ -13,52 +13,66 @@ Instituto Tecnológico de las Américas (ITLA) — Cuatrimestre **2026-C-3**
 
 Aplicación web para que un negocio pequeño lleve el control de su inventario: **órdenes de compra** a proveedores, **movimientos de stock** y **alertas de stock bajo**. Como todos los proyectos del curso, tiene dos partes: el **Core** (la misma especificación para los 25 proyectos) y el **módulo de negocio** (inventario).
 
-## Estado: Asignación 4 — Historial de auditoría
+## Estado: Proyecto final
 
-Entregado en la etiqueta `asignacion-4`: la **pieza 6 del Core**, el historial de auditoría. Hace con los datos de la aplicación lo que `git log` hace con el repositorio: guarda quién cambió qué, cuándo y qué había antes. Con ella están las seis piezas del Core.
+Las **seis piezas del Core** y el **módulo de negocio** están construidas, conectadas y probadas. Se entrega en la etiqueta `proyecto-final`.
 
-- **Qué se audita (RF-AUD-01 a 05):** aprobar y rechazar solicitudes de permiso, subir y eliminar documentos, cambiar el rol, desactivar y reactivar usuarios, y restablecer contraseñas (cuando la pide el propio usuario y cuando la fuerza un Administrador). Cada registro trae usuario, acción, entidad, identificador, fecha y hora, valor anterior y valor nuevo, y ninguno guarda una contraseña ni un código.
-- **El registro se guarda junto con el cambio,** en el mismo guardado o la misma transacción: no puede quedar un cambio sin su registro.
-- **Nadie lo modifica ni lo borra (RF-AUD-06):** no hay operaciones para eso, el contexto se niega a guardarlo y un trigger de PostgreSQL rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
-- **Solo el Administrador lo consulta (RF-AUD-07),** en `GET /api/auditoria` o en la pantalla `/auditoria`, filtrando por usuario, entidad y rango de fechas.
-- **Pruebas nuevas:** la suite de la pieza (41) y una prueba por cada evento auditado en la suite de su pieza (17). Todas corren con [un solo comando](#pruebas).
-- Cómo provocar cada evento y consultar el historial con cada filtro: sección [Auditoría](#auditoría). La sesión con el agente y la comparación de un registro con un commit están en [`docs/bitacora-asignacion-4.md`](docs/bitacora-asignacion-4.md).
+- **El negocio:** se registran proveedores y productos, se arman órdenes de compra y se llevan por su ciclo (Borrador → Enviada → Recibida, o Cancelada), se registran las salidas del día y se ajusta la existencia por conteo físico. Recibir una orden suma su mercancía a la existencia. Cuando un producto baja de su punto de reorden, los Administradores reciben el aviso de **stock bajo** en la bandeja y por correo. Una orden se puede cotizar en otra moneda con una API externa.
+- **El Core:** Control de acceso (registro con activación por correo, sesión, dos roles y recuperación de contraseña), Gestión de permisos (un Estándar pide `AjustarExistencia` y un Administrador lo aprueba), Notificaciones con su cola de correos y reintentos, Manejador de documentos, Reportes con agregación por rango de fechas y un historial de auditoría que nadie puede modificar.
+- **Lo que agregó el proyecto final** sobre la Asignación 4: las pantallas del negocio (el inicio con el resumen, proveedores, productos y órdenes), el rastro del negocio en Auditoría (cambios de estado de las órdenes y ajustes de existencia), el aviso de stock bajo, los [datos de demostración](#datos-de-demostración), la [matriz de trazabilidad](docs/trazabilidad.md), las [decisiones de diseño](docs/adr/README.md) (ADR) y una prueba de que el Core no depende del negocio (RD-03).
+- **Pruebas:** 464 en nueve suites, con [un solo comando](#pruebas). Cada prueba lleva el requisito que comprueba, así que se pueden correr las de uno solo.
 
-Antes, en la etiqueta `asignacion-3`: la auditoría de notificaciones, cola de correos y reportes, con **cuatro hallazgos** reproducidos ejecutando el proyecto, cada uno corregido en su propio commit y con su prueba de regresión (falla sin la corrección y pasa con ella). La bitácora, con la evidencia de cada uno, está en [`docs/bitacora-asignacion-3.md`](docs/bitacora-asignacion-3.md); lo que cambió para la próxima delegación está en [`AGENTS.md`](AGENTS.md) y en los [criterios](docs/criterios-notificaciones-reportes.md) (N-14, N-15, C-09, R-06 y R-09).
+### Cómo levantarlo
 
-1. Un correo para un destinatario inválido gastaba los 5 intentos con el mismo error: ahora queda Fallido enseguida.
-2. Dos solicitudes iguales a la vez creaban dos y avisaban dos veces: ahora la base lo impide y la segunda da 409.
-3. Los reportes cortaban los días a las 00:00 UTC (20:00 en Santo Domingo): ahora usan el calendario del negocio.
-4. Dos cambios de preferencias a la vez daban 500: ahora responden 200.
+Con Docker Desktop iniciado ([Requisitos](#requisitos)), desde la carpeta del repositorio:
 
-## Práctica 5 — Notificaciones, cola de correos y reportes, delegados al agente
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
 
-Entregado en la etiqueta `practica-5`:
+La primera vez tarda unos minutos. Abre **http://localhost:8080** y entra como Administrador. Para mostrarla con datos, en Git Bash: `bash scripts/datos-demo.sh` (unos 30 segundos, ver [Datos de demostración](#datos-de-demostración)). Los correos que envía la aplicación se ven en http://localhost:8080/correo/. El detalle de los contenedores está en [Contenedor](#contenedor).
 
-- **Contexto del agente y criterios, antes de delegar:** [`AGENTS.md`](AGENTS.md) (propósito, stack, cómo correr y probar, convenciones y restricciones, entre ellas no leer `.env` ni escribir credenciales) y [`docs/criterios-notificaciones-reportes.md`](docs/criterios-notificaciones-reportes.md), con cada criterio en forma dado / cuando / entonces y el RF que cubre. Entraron en un commit propio, anterior al primer commit de notificaciones.
-- **Notificaciones** (pieza 4, RF-NOT-01 a 07): crear una solicitud avisa a los Administradores activos; resolverla avisa al solicitante con el resultado y el motivo; recibir una orden de compra avisa a los Administradores (el evento del negocio). Cada uno ve y marca solo las suyas, cada aviso llega a la bandeja interna y por correo, y cada usuario puede apagar el correo sin perder la bandeja. Ver [Notificaciones](#notificaciones).
-- **La cola de correos completa** (RF-NOT-08 a 13): un correo que falla se reintenta hasta **5 veces** (`COLA_MAX_INTENTOS`) y luego queda Fallido con su último error; el Administrador consulta la cola en `GET /api/cola-correos`. Ver [cómo provocar un fallo](#cómo-provocar-un-fallo-de-envío).
-- **Reportes con agregación** (pieza 5, RF-REP-01 a 05): solicitudes de permiso por mes y estado, y «¿cuánto le compramos a cada proveedor en el período?». Agrupan en PostgreSQL, filtran por rango de fechas y un Estándar solo cuenta lo suyo. Ver [Reportes](#reportes).
-- **Pantallas nuevas:** `/notificaciones` (la bandeja, marcar como leída, el canal de correo y, para un Administrador, la cola de correos) y `/reportes` (los dos reportes con su rango de fechas).
-- **Pruebas nuevas:** suites de Notificaciones (20), Cola de correos (17) y Reportes (12), más 14 en Gestión de permisos, 10 en el negocio y 2 de integración con las piezas reales. Todas con [un solo comando](#pruebas): 371 en total.
-- Los seis frentes de las prácticas anteriores siguen igual (secciones 1 a 10).
+### Usuarios de demostración
 
-Antes, en la etiqueta `practica-4`:
+| Correo | Contraseña | Rol | Qué tiene |
+|---|---|---|---|
+| `admin@inventario.local` | `Admin12345` | Administrador | Se crea al arrancar con los datos de `.env` (estos son los de `.env.example`). Registra proveedores y productos, envía órdenes, aprueba permisos y ve la auditoría y los reportes de todos. Tiene los avisos de stock bajo. |
+| `marta@ejemplo.com` | `demo1234` | Estándar | Una orden en Borrador armada por ella y una solicitud de `AjustarExistencia` esperando que el Administrador la apruebe. |
+| `julio@ejemplo.com` | `demo1234` | Estándar | Ningún permiso extra: si intenta ajustar la existencia, se le rechaza con el motivo y un enlace a Permisos para pedirlo. |
 
-- **El Manejador de documentos** (pieza 3 del Core, RF-DOC-01 a 05): subir un archivo registrando nombre, tipo, tamaño, fecha y quién lo subió; listar solo los propios (un Administrador ve los de todos) y nunca los eliminados; descargar y eliminar solo su dueño o un Administrador, verificado en el servidor (RD-06); eliminar es lógico. Un archivo ausente, vacío o de más de 10 MB se rechaza con un mensaje (RD-07). Tiene pantalla, `/documentos`. Ver [cómo provocar cada criterio](#10-manejador-de-documentos-rf-doc-01-a-05).
-- **Todo el proyecto con un solo comando** desde un clon limpio: `cp .env.example .env` y `docker compose up --build`. Hay un `Dockerfile` y un `.dockerignore` en la raíz, y solo la aplicación publica un puerto (http://localhost:8080). Ver [Contenedor](#contenedor).
-- **Los datos sobreviven a `docker compose down`:** los archivos de los documentos viven en el volumen con nombre `documentos`, y la base (usuarios, solicitudes, inventario y registros de documentos) en `datos-postgres`. Ver la [sección 7](#7-reinicio-y-persistencia-rd-09-y-rf-doc-05).
-- **Una API externa con su clave como secreto:** cotizar una orden de compra en otra moneda usa la tasa de cambio de ExchangeRate-API. La clave llega por la variable `TASA_CAMBIO_API_CLAVE` desde `.env`, que no se versiona. Sin clave, o con la API caída, la cotización se rechaza con un mensaje y lo demás sigue funcionando. Ver [API externa](#api-externa).
-- **Pruebas nuevas:** la suite del Manejador de documentos (35) y las de la cotización y el cliente de la API (27). Todas siguen corriendo con [un solo comando](#pruebas). Control de acceso, Gestión de permisos y el negocio siguen como antes (secciones 1 a 5, 8 y 9).
-- Entró por el pull request [#18](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/18).
+Marta y Julio los crea `scripts/datos-demo.sh`; con la base vacía solo existe el Administrador.
 
-Antes, en la etiqueta `practica-3`: el **módulo de negocio** (RF-NEG-02 a 06 y 09), con siete funcionalidades y la máquina de estados de la orden de compra en un solo punto; una operación que depende de Gestión de permisos (ajustar la existencia); la suite de la máquina de estados; una prueba de integración, y **cuatro defectos plantados** en `practica-3-defecto-1` a `practica-3-defecto-4` ([detalle](#práctica-3-máquina-de-la-orden-de-compra-e-integración)). Entró por el pull request [#17](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/17).
+### Pantallas
 
-Antes, en la etiqueta `practica-2`: la **suite de Gestión de permisos ampliada** a 63 pruebas, con cada requisito de RF-GP-01 a RF-GP-07 nombrado en sus pruebas, y **seis defectos plantados (variante A)** en las etiquetas `practica-2-defecto-1` a `practica-2-defecto-6` ([detalle](#práctica-2-gestión-de-permisos-variante-a)). Entró por el pull request [#16](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/16).
+| Dirección | Qué se hace | Quién |
+|---|---|---|
+| `/` | Resumen: productos en stock bajo, órdenes por estado y notificaciones sin leer. | Con sesión |
+| `/proveedores` | Ver los proveedores y registrar uno nuevo. | Ver: con sesión. Registrar: Administrador |
+| `/productos` | El catálogo con su existencia y el stock bajo marcado; registrar salidas, ajustar por conteo físico y ver los movimientos de cada producto. | Con sesión. Registrar productos: Administrador. Ajustar: Administrador o quien tenga el permiso aprobado |
+| `/ordenes` | Armar una orden, agregarle líneas, llevarla por su ciclo (solo aparecen los botones que la máquina de estados permite a tu rol) y cotizarla en otra moneda. | Con sesión |
+| `/permisos` | Pedir un permiso y ver tus solicitudes; el Administrador aprueba o rechaza las pendientes. | Con sesión |
+| `/notificaciones` | La bandeja, marcar como leída y el canal de correo; el Administrador ve además la cola de correos. | Con sesión |
+| `/reportes` | Solicitudes por mes y estado, y compras por proveedor, con su rango de fechas. Un Estándar solo cuenta lo suyo. | Con sesión |
+| `/documentos` | Subir, descargar y eliminar documentos. | Con sesión (cada uno los suyos; el Administrador, todos) |
+| `/usuarios` | Usuarios con su rol y estado: cambiar el rol, desactivar, reactivar y forzar el restablecimiento de la contraseña. | Administrador (o el permiso `ListarUsuarios` para verlos) |
+| `/auditoria` | El historial de auditoría, con filtros por usuario, entidad y fechas. | Administrador |
+| `/cuenta` | Los datos propios, el rol y los permisos otorgados; cambiar la contraseña y cerrar la sesión. | Con sesión |
 
-Antes, en la etiqueta `asignacion-2`: **Gestión de permisos** (pieza 2 del Core). Un usuario pide permiso para una operación que su rol no le da; un Administrador lo aprueba o lo rechaza con un motivo, y al aprobarlo el sistema se lo otorga en el acto. Cubre RF-GP-01 a RF-GP-07, con la máquina de estados en un solo punto del código (RD-04) ([cómo provocar cada criterio](#9-gestión-de-permisos-rf-gp-01-a-07)), y trajo la primera suite de la pieza (45 pruebas) y la [bitácora con el agente](docs/bitacora-asignacion-2.md). Entró por los pull requests [#13](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/13) y [#14](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/14).
+Además están las de cuenta, sin sesión: `/registro`, `/activar`, `/reenviar-activacion`, `/iniciar-sesion`, `/recuperar` y `/restablecer`.
 
-Antes, en la etiqueta `practica-1`: **Control de acceso completo** (RF-CA-01 a RF-CA-22), la **cola mínima de correos** (RF-NOT-08, 09, 12 y 13) y la **estructura de la máquina de estados del negocio** ([`docs/maquina-de-estados.md`](docs/maquina-de-estados.md)). Cada funcionalidad entró por su pull request: [#4 base](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/4), [#5 cola de correos](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/5), [#6 registro y activación](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/6), [#7 sesión](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/7), [#8 roles y administración](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/8), [#9 contraseñas](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/9), [#10 máquina de estados](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/10), [#11 README](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/11) y, después de la etiqueta, [#12 pruebas de Control de acceso](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/12).
+### Documentación
+
+| Documento | Qué tiene |
+|---|---|
+| [`docs/trazabilidad.md`](docs/trazabilidad.md) | Cada requisito con dónde vive en el código, qué pruebas lo cubren y cómo se provoca; al final, lo que queda sin prueba automática y por qué. |
+| [`docs/adr/`](docs/adr/README.md) | Siete decisiones de diseño, con su contexto y las alternativas que se descartaron. |
+| [`docs/maquina-de-estados.md`](docs/maquina-de-estados.md) | La máquina de estados de la orden de compra y qué prueba cubre cada fila. |
+| [`docs/criterios-notificaciones-reportes.md`](docs/criterios-notificaciones-reportes.md) | Los criterios dado / cuando / entonces de notificaciones, cola, reportes y el aviso de stock bajo. |
+| Bitácoras [1](docs/bitacora-asignacion-1.md), [2](docs/bitacora-asignacion-2.md), [3](docs/bitacora-asignacion-3.md) y [4](docs/bitacora-asignacion-4.md) | Las sesiones de trabajo con el agente de código, con lo que se corrigió en cada una. |
+| [`AGENTS.md`](AGENTS.md) | El contexto para el agente de código: cómo correr, probar y qué no tocar. |
+
+El historial de cada entrega del curso, con su etiqueta, está al final: [Historial de entregas](#historial-de-entregas).
 
 ## Diagrama de componentes
 
@@ -75,7 +89,7 @@ flowchart LR
         AUD["<b>Auditoría</b><br/>quién cambió qué y cuándo<br/>✅ Asignación 4"]
     end
     subgraph Negocio["Módulo de negocio"]
-        MOD["<b>Inventario</b><br/>proveedores, productos, órdenes de compra y existencias<br/>✅ Práctica 3"]
+        MOD["<b>Inventario</b><br/>proveedores, productos, órdenes de compra y existencias<br/>✅ Práctica 3 y proyecto final"]
     end
 
     ACC -->|"deja cada cambio de rol, estado y contraseña"| AUD
@@ -92,10 +106,10 @@ flowchart LR
     MOD -->|"pregunta si un permiso está aprobado"| PERM
     MOD -->|"dispara avisos del negocio"| NOTI
     MOD -->|"alimenta un reporte"| REP
-    MOD -.->|"adjunta documentos (opcional)"| DOC
+    MOD -->|"deja cada cambio de estado de una orden y cada ajuste"| AUD
 ```
 
-Las seis piezas están construidas (✅). Auditoría no requiere a nadie: las tres piezas que se auditan la referencian para dejar sus registros, y el host le pasa lo que necesita saber (las entidades auditadas y el día del negocio). Por eso no tiene flechas que salgan de ella.
+Las seis piezas están construidas (✅). Auditoría no requiere a nadie: las piezas que se auditan (tres del Core y el negocio) la referencian para dejar sus registros, y el host le pasa lo que necesita saber (las entidades auditadas y el día del negocio). Por eso no tiene flechas que salgan de ella. Adjuntar documentos a una orden (RF-NEG-10) es opcional y no está implementado, así que el negocio no tiene flecha hacia el Manejador de documentos.
 
 | Pieza | Proyecto | Interfaz que ofrece a las demás |
 |---|---|---|
@@ -127,7 +141,7 @@ El proyecto completo corre en contenedores y arranca con **un solo comando**. De
 ```bash
 git clone https://github.com/yojairoivan-sketch/Proyecto-Final-P3.git
 cd Proyecto-Final-P3
-git checkout practica-5
+git checkout proyecto-final
 cp .env.example .env
 docker compose up --build
 ```
@@ -1109,12 +1123,12 @@ Passed!  - Failed:     0, Passed:    86, Skipped:     0, Total:    86, ... - Inv
 Passed!  - Failed:     0, Passed:    41, Skipped:     0, Total:    41, ... - Inventario.Core.Auditoria.Pruebas.dll (net10.0)
 Passed!  - Failed:     0, Passed:    21, Skipped:     0, Total:    21, ... - Inventario.Core.Notificaciones.Pruebas.dll (net10.0)
 Passed!  - Failed:     0, Passed:    38, Skipped:     0, Total:    38, ... - Inventario.Core.Documentos.Pruebas.dll (net10.0)
-Passed!  - Failed:     0, Passed:   157, Skipped:     0, Total:   157, ... - Inventario.Negocio.Pruebas.dll (net10.0)
+Passed!  - Failed:     0, Passed:   186, Skipped:     0, Total:   186, ... - Inventario.Negocio.Pruebas.dll (net10.0)
 Passed!  - Failed:     0, Passed:    53, Skipped:     0, Total:    53, ... - Inventario.Core.ControlAcceso.Pruebas.dll (net10.0)
-Passed!  - Failed:     0, Passed:     7, Skipped:     0, Total:     7, ... - Inventario.Integracion.Pruebas.dll (net10.0)
+Passed!  - Failed:     0, Passed:     9, Skipped:     0, Total:     9, ... - Inventario.Integracion.Pruebas.dll (net10.0)
 ```
 
-Las nueve líneas pueden salir en otro orden: 433 pruebas en total. Si tienes el SDK de .NET 10 instalado, también sirve `dotnet test backend/Inventario.slnx`.
+Las nueve líneas pueden salir en otro orden: 464 pruebas en total. Si tienes el SDK de .NET 10 instalado, también sirve `dotnet test backend/Inventario.slnx`.
 
 Para correr una sola prueba, agrega un filtro al final del mismo comando:
 
@@ -1122,11 +1136,11 @@ Para correr una sola prueba, agrega un filtro al final del mismo comando:
 docker compose -f docker-compose.pruebas.yml run --rm --build pruebas --filter "FullyQualifiedName~CancelarUnaOrdenRecibida"
 ```
 
-En todas las suites salvo la de Control de acceso, cada prueba marca sus tres fases con comentarios (`// Preparar`, `// Actuar`, `// Verificar`), su nombre dice qué comportamiento verifica y lleva el requisito con `[Trait("Requisito", "...")]`; en Control de acceso lo hacen las pruebas nuevas de auditoría. En las nueve suites, cada prueba arma su propio entorno, con bases en memoria nuevas, así que no comparten datos: pasan en cualquier orden y por separado.
+En todas las suites salvo la de Control de acceso, cada prueba marca sus tres fases con comentarios (`// Preparar`, `// Actuar`, `// Verificar`), y su nombre dice qué comportamiento verifica. Todas, también las de Control de acceso, llevan el requisito que comprueban con `[Trait("Requisito", "...")]`, así que `--filter "Requisito=RF-CA-19"` corre solo las de ese requisito. En las nueve suites, cada prueba arma su propio entorno, con bases en memoria nuevas, así que no comparten datos: pasan en cualquier orden y por separado.
 
-### Auditoría (Asignación 4)
+### Auditoría (Asignación 4 y el rastro del negocio)
 
-Para correr solo estas, agrega `--filter "Requisito~RF-AUD"` al final del comando de Pruebas (44 pruebas en cuatro suites). Cada una lee el registro de la misma base, con un contexto nuevo, y compara **todos** sus campos, incluidos el valor anterior y el nuevo, no solo que exista.
+Para correr solo estas, agrega `--filter "Requisito~RF-AUD"` al final del comando de Pruebas (55 pruebas en cinco suites). Cada una lee el registro de la misma base, con un contexto nuevo, y compara **todos** sus campos, incluidos el valor anterior y el nuevo, no solo que exista.
 
 | Requisito | Prueba | Qué comprueba |
 |---|---|---|
@@ -1136,6 +1150,7 @@ Para correr solo estas, agrega `--filter "Requisito~RF-AUD"` al final del comand
 | RF-AUD-05 | `AuditoriaUsuariosPruebas.RestablecerConUnCodigoPedidoPorElPropioUsuario…`, `.ForzarElRestablecimientoDiceQueLoInicioUnAdministrador…`, `.DefinirLaContrasenaConElCodigoDeUnRestablecimientoForzado…` y `.CambiarLaContrasenaPropia…` | `iniciadoPor` (`PropioUsuario` o `Administrador`) y que ninguna contraseña, hash ni código aparece en ningún campo. |
 | RF-AUD-07 | [`ConsultaAuditoriaPruebas`](backend/tests/Inventario.Core.Auditoria.Pruebas/ConsultaAuditoriaPruebas.cs) `.UnEstandarNoConsultaElHistorial` | Un Estándar recibe el rechazo (403 en la API) y ningún registro; también con un filtro inválido y sin sesión. Más una prueba por filtro, y `ElRangoDeFechasIncluyeElPrimerYElUltimoDiaCompletosEnElDiaDelNegocio` con registros justo dentro y justo fuera del rango. |
 | RF-AUD-06 | [`HistorialPruebas`](backend/tests/Inventario.Core.Auditoria.Pruebas/HistorialPruebas.cs) `.NingunaOperacionExpuestaModificaNiBorraRegistros` | Llama a todas las operaciones de la pieza (consultar con cada filtro, como cada usuario, y agregar) y comprueba que los registros de antes siguen idénticos. Además, `LaPiezaNoTieneNingunaOperacionDeEdicionNiDeBorradoNiSiquieraOculta` revisa por reflexión todos los métodos de la pieza, y modificar o borrar un registro desde el contexto se rechaza. |
+| Rastro del negocio (RF-AUD-01) | [`AuditoriaNegocioPruebas`](backend/tests/Inventario.Negocio.Pruebas/AuditoriaNegocioPruebas.cs) `.EnviarUnaOrdenDejaQuienLaEnvioCuandoYDeQueEstadoAQueEstado`, `.RecibirUnaOrdenRegistraLoQueEntroAlInventario` y `.UnAjusteDeUnEstandarDiceQueLoAutorizoElPermisoAprobado` | Los cambios de estado de una orden y los ajustes de existencia, con lo que entró al inventario y quién autorizó el ajuste; un cambio rechazado no deja registro, y las salidas y el catálogo no se auditan. |
 | RF-AUD-01, RD-07, RD-11 | `HistorialPruebas` y `ConsultaAuditoriaPruebas` | Un registro sin alguno de sus datos no se crea; cada filtro inválido da su mensaje; la hora se guarda en UTC y es la del cambio. |
 
 Que estas pruebas detectan errores se comprobó rompiendo cada regla a propósito (11 cambios, como quitar el último día del rango o no guardar el registro al reactivar): con cada uno falla al menos la prueba que lo cubre. El detalle está en la [bitácora](docs/bitacora-asignacion-4.md).
@@ -1190,18 +1205,20 @@ Para correr solo las de un requisito:
 docker compose -f docker-compose.pruebas.yml run --rm --build pruebas --filter "Requisito=RF-DOC-03"
 ```
 
-### Módulo de negocio (156 pruebas)
+### Módulo de negocio (186 pruebas)
 
 Están en `backend/tests/Inventario.Negocio.Pruebas` y prueban el negocio sin la API, ni PostgreSQL, ni internet. La máquina de estados se prueba en memoria, sin base de datos. Los servicios usan SQLite en memoria y un reloj controlado, y en lugar del Core usan dos dobles de sus interfaces: `UsuarioActualFalso` (Control de acceso) dice quién hace la petición y `PermisosConcedidosFalso` (Gestión de permisos) dice qué permisos están aprobados y anota cada consulta.
 
 | Archivo | Qué prueba |
 |---|---|
-| [`TransicionesOrdenCompraPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/TransicionesOrdenCompraPruebas.cs) | La máquina de estados de la orden de compra (65 pruebas): al menos una por cada fila de las tablas de permitidas y prohibidas, y la de que de un estado terminal no se sale. [`docs/maquina-de-estados.md`](docs/maquina-de-estados.md#qué-prueba-cubre-cada-fila) dice qué prueba cubre cada fila. En las prohibidas se comprueba el rechazo y que la orden no cambió. |
-| [`OrdenesPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/OrdenesPruebas.cs) | Funcionalidades 3 y 4 por `IServicioOrdenes`: armar la orden, y que lo que decide la máquina de estados es lo que queda guardado (21 pruebas). |
+| [`TransicionesOrdenCompraPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/TransicionesOrdenCompraPruebas.cs) | La máquina de estados de la orden de compra (73 pruebas): al menos una por cada fila de las tablas de permitidas y prohibidas, la de que de un estado terminal no se sale y que las transiciones que ofrece la pantalla salen de la misma tabla según el estado y el rol. [`docs/maquina-de-estados.md`](docs/maquina-de-estados.md#qué-prueba-cubre-cada-fila) dice qué prueba cubre cada fila. En las prohibidas se comprueba el rechazo y que la orden no cambió. |
+| [`OrdenesPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/OrdenesPruebas.cs) | Funcionalidades 3 y 4 por `IServicioOrdenes`: armar la orden, y que lo que decide la máquina de estados es lo que queda guardado (23 pruebas). |
 | [`ExistenciasPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/ExistenciasPruebas.cs) | Funcionalidades 5 y 6 por `IServicioExistencias`: salidas, historial y el ajuste según lo que responda Gestión de permisos (18 pruebas). |
 | [`CatalogoPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/CatalogoPruebas.cs) | Funcionalidades 1, 2 y 7: proveedores, productos y stock bajo (15 pruebas). |
 | [`CotizacionesPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/CotizacionesPruebas.cs) | Funcionalidad 8 por `IServicioCotizaciones`, con la API reemplazada por `TasasFalsas`: la cuenta y el redondeo, que cotizar no cambia la orden, que una moneda inválida o una orden inexistente no llegan a la API, y que si la API falla la cotización se rechaza y el resto del negocio sigue (13 pruebas). |
 | [`TasasExchangeRateApiPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/TasasExchangeRateApiPruebas.cs) | El cliente real de ExchangeRate-API con respuestas HTTP simuladas, sin internet: la clave sale de las opciones (RD-10), y sin clave, con una clave que la API no acepta, con un error, con un cuerpo que no es JSON, sin conexión o con una espera vencida devuelve un fallo controlado, nunca una excepción (RD-07, RD-08) (14 pruebas). |
+| [`AvisoStockBajoPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/AvisoStockBajoPruebas.cs) | El aviso de stock bajo (criterios N-16 a N-20): avisa a los Administradores al cruzar el punto de reorden y no en cada salida, quedar justo en el punto no es stock bajo, un rechazo no avisa, y dos salidas a la vez que cruzan el punto guardan una y avisan una sola vez (8 pruebas). |
+| [`AuditoriaNegocioPruebas.cs`](backend/tests/Inventario.Negocio.Pruebas/AuditoriaNegocioPruebas.cs) | El rastro del negocio en Auditoría (ver arriba, 11 pruebas). |
 
 Para correr solo la máquina de estados:
 
@@ -1209,7 +1226,7 @@ Para correr solo la máquina de estados:
 docker compose -f docker-compose.pruebas.yml run --rm --build pruebas --filter "FullyQualifiedName~TransicionesOrdenCompraPruebas"
 ```
 
-### Integración: negocio con Gestión de permisos (5 pruebas, más 2 de notificaciones)
+### Integración: negocio con Gestión de permisos (5 pruebas, más 2 de notificaciones y 2 de arquitectura)
 
 Están en [`backend/tests/Inventario.Integracion.Pruebas`](backend/tests/Inventario.Integracion.Pruebas/AjusteConPermisoPruebas.cs). Usan Control de acceso, Gestión de permisos y el módulo de negocio **reales**, sin dobles de ninguno y sin la aplicación levantada. Cada pieza tiene su propia base SQLite en memoria (en PostgreSQL, su propio esquema). Como hace el host en cada petición, la credencial de sesión se valida en Control de acceso y el usuario que devuelve es el usuario actual de las otras piezas.
 
@@ -1220,6 +1237,8 @@ Están en [`backend/tests/Inventario.Integracion.Pruebas`](backend/tests/Inventa
 | `SiUnAdministradorRechazaLaSolicitudElEstandarSigueSinAjustar` | Una solicitud rechazada no da el permiso. |
 | `ElPermisoAprobadoAOtroEstandarNoLeSirveAAna` | El permiso es del solicitante y de nadie más. |
 | `AlAprobarElPermisoTambienQuedaOtorgadoEnControlDeAcceso` | La misma sesión, validada otra vez, ya trae el permiso (RF-GP-05). |
+
+En la misma suite, [`ArquitecturaPruebas`](backend/tests/Inventario.Integracion.Pruebas/ArquitecturaPruebas.cs) comprueba RD-03: ningún proyecto `Inventario.Core.*` llega a `Inventario.Negocio` siguiendo sus referencias, y ningún ensamblado del Core quedó enlazado con él. Se comprobó que falla agregando la referencia a mano en `Core.Documentos`.
 
 ### Gestión de permisos (86 pruebas)
 
@@ -1252,7 +1271,7 @@ Las demás suites no tienen pruebas con ese filtro, así que para ellas el coman
 
 ### Control de acceso (53 pruebas)
 
-Están en `backend/tests/Inventario.Core.ControlAcceso.Pruebas`. En lugar de PostgreSQL y SMTP usan SQLite en memoria, un reloj falso para provocar vencimientos y bloqueos, y una cola de correos falsa que guarda los enlaces. Cubren la política de contraseña y la validación de datos, el hash, registro y activación, sesión y bloqueo, recuperación, cambio y restablecimiento forzado de contraseña, y administración de usuarios.
+Están en `backend/tests/Inventario.Core.ControlAcceso.Pruebas`. En lugar de PostgreSQL y SMTP usan SQLite en memoria, un reloj falso para provocar vencimientos y bloqueos, y una cola de correos falsa que guarda los enlaces. Cada prueba lleva su requisito (RF-CA-01 a 22, RD-05 y RD-07). Cubren la política de contraseña y la validación de datos, el hash, registro y activación, sesión y bloqueo, recuperación, cambio y restablecimiento forzado de contraseña, y administración de usuarios.
 
 ## Defectos
 
@@ -1370,3 +1389,20 @@ Las decisiones que más pesan están registradas una por una, con su contexto y 
 - **Auditoría (RF-AUD):** el registro se guarda en el mismo guardado que el cambio, porque cada pieza auditada mapea la tabla del historial en su propio contexto. La pieza de Auditoría no depende de ninguna otra y nadie puede modificar ni borrar el historial (ver [Auditoría](#decisiones-de-diseño)).
 - **Un solo puerto:** nginx es la única entrada. Resuelve `api` y `mailpit` en cada petición con el DNS de Docker, así que si uno se detiene, lo demás sigue respondiendo.
 - **Bitácoras con el agente:** [`docs/bitacora-asignacion-1.md`](docs/bitacora-asignacion-1.md), [`docs/bitacora-asignacion-2.md`](docs/bitacora-asignacion-2.md), [`docs/bitacora-asignacion-3.md`](docs/bitacora-asignacion-3.md) y [`docs/bitacora-asignacion-4.md`](docs/bitacora-asignacion-4.md).
+
+## Historial de entregas
+
+Cada entrega del curso tiene su etiqueta, y el README de esa etiqueta conserva completo lo que se entregó y cómo comprobarlo. De la más nueva a la más vieja:
+
+| Etiqueta | Qué entró |
+|---|---|
+| `proyecto-final` | Ver [Estado: Proyecto final](#estado-proyecto-final). |
+| [`asignacion-4`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/asignacion-4) | La **pieza 6, el historial de auditoría** (RF-AUD-01 a 07): aprobar y rechazar solicitudes, subir y eliminar documentos, cambiar el rol, desactivar y reactivar, y restablecer contraseñas dejan su registro en el mismo guardado que el cambio; nadie lo modifica ni lo borra; solo el Administrador lo consulta. La suite de la pieza (41) y 17 pruebas de eventos. Bitácora: [`docs/bitacora-asignacion-4.md`](docs/bitacora-asignacion-4.md). |
+| [`asignacion-3`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/asignacion-3) | La auditoría de notificaciones, cola de correos y reportes, con **cuatro hallazgos** reproducidos ejecutando el proyecto, cada uno corregido en su propio commit con su [prueba de regresión](#pruebas-de-regresión-de-la-asignación-3): un destinatario inválido gastaba los 5 intentos, dos solicitudes iguales a la vez creaban dos, los reportes cortaban los días a las 00:00 UTC y dos cambios de preferencias a la vez daban 500. Bitácora: [`docs/bitacora-asignacion-3.md`](docs/bitacora-asignacion-3.md). |
+| [`practica-5`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/practica-5) | **Notificaciones** (pieza 4), la **cola de correos completa** con reintentos y **Reportes** (pieza 5), delegados al agente con [`AGENTS.md`](AGENTS.md) y los [criterios](docs/criterios-notificaciones-reportes.md) escritos antes, en un commit propio. Pantallas `/notificaciones` y `/reportes`. 371 pruebas en total. |
+| [`practica-4`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/practica-4) | El **Manejador de documentos** (pieza 3), todo el proyecto con **un solo comando** de Docker Compose, los datos en volúmenes que sobreviven a `docker compose down` y la **API externa** de tasas de cambio con su clave en `.env`. Pull request [#18](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/18). |
+| [`practica-3`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/practica-3) | El **módulo de negocio** (RF-NEG-02 a 06 y 09) con la máquina de estados de la orden de compra en un solo punto, el ajuste de existencia que depende de Gestión de permisos, la prueba de integración y **cuatro defectos plantados** ([detalle](#práctica-3-máquina-de-la-orden-de-compra-e-integración)). Pull request [#17](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/17). |
+| [`practica-2`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/practica-2) | La suite de Gestión de permisos ampliada a 63 pruebas y **seis defectos plantados (variante A)** ([detalle](#práctica-2-gestión-de-permisos-variante-a)). Pull request [#16](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/16). |
+| [`asignacion-2`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/asignacion-2) | **Gestión de permisos** (pieza 2, RF-GP-01 a 07) con su máquina de estados en un solo punto (RD-04) y su primera suite (45 pruebas). Bitácora: [`docs/bitacora-asignacion-2.md`](docs/bitacora-asignacion-2.md). Pull requests [#13](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/13) y [#14](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/14). |
+| [`practica-1`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/practica-1) | **Control de acceso completo** (RF-CA-01 a 22), la cola mínima de correos y la estructura de la [máquina de estados del negocio](docs/maquina-de-estados.md). Un pull request por funcionalidad, del [#4](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/4) al [#12](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/pull/12). |
+| [`asignacion-1`](https://github.com/yojairoivan-sketch/Proyecto-Final-P3/tree/asignacion-1) | La base del repositorio (README con la declaración del proyecto, en commits atómicos) y la primera sesión con el agente de código, incluidos los pull requests al repositorio de la pareja. Bitácora: [`docs/bitacora-asignacion-1.md`](docs/bitacora-asignacion-1.md). |
