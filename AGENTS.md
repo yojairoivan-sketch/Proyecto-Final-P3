@@ -47,6 +47,8 @@ Antes de dar algo por terminado: compila sin avisos y pasan **todas** las suites
 - Toda operación con datos de un usuario exige sesión y comprueba en el servidor que el dato es suyo (RD-06).
   Un recurso ajeno responde como si no existiera (404).
 - Entradas inválidas dan 400 con mensaje, nunca 500 (RD-07).
+  Prueba también lo que SQLite acepta y PostgreSQL no: un texto con `\u0000` lo rechaza el host al leer el JSON
+  (`OpcionesJson.cs`); no lo quites.
 - Una sola fuente de hora: `TimeProvider`. Todas las fechas se **guardan** en UTC (`DateTimeOffset`, `timestamptz`) (RD-11).
   Pero un **día** que el usuario escribe o lee (rango de un reporte, «hoy» en una pantalla) es del calendario del negocio:
   hora de Santo Domingo, UTC−4 todo el año. Se convierte a UTC en un solo lugar (`RangoFechas`); en el frontend, «hoy» se

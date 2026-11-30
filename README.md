@@ -20,7 +20,7 @@ Las **seis piezas del Core** y el **módulo de negocio** están construidas, con
 - **El negocio:** se registran proveedores y productos, se arman órdenes de compra y se llevan por su ciclo (Borrador → Enviada → Recibida, o Cancelada), se registran las salidas del día y se ajusta la existencia por conteo físico. Recibir una orden suma su mercancía a la existencia. Cuando un producto baja de su punto de reorden, los Administradores reciben el aviso de **stock bajo** en la bandeja y por correo. Una orden se puede cotizar en otra moneda con una API externa.
 - **El Core:** Control de acceso (registro con activación por correo, sesión, dos roles y recuperación de contraseña), Gestión de permisos (un Estándar pide `AjustarExistencia` y un Administrador lo aprueba), Notificaciones con su cola de correos y reintentos, Manejador de documentos, Reportes con agregación por rango de fechas y un historial de auditoría que nadie puede modificar.
 - **Lo que agregó el proyecto final** sobre la Asignación 4: las pantallas del negocio (el inicio con el resumen, proveedores, productos y órdenes), el rastro del negocio en Auditoría (cambios de estado de las órdenes y ajustes de existencia), el aviso de stock bajo, los [datos de demostración](#datos-de-demostración), la [matriz de trazabilidad](docs/trazabilidad.md), las [decisiones de diseño](docs/adr/README.md) (ADR) y una prueba de que el Core no depende del negocio (RD-03).
-- **Pruebas:** 464 en nueve suites, con [un solo comando](#pruebas). Cada prueba lleva el requisito que comprueba, así que se pueden correr las de uno solo.
+- **Pruebas:** 469 en nueve suites, con [un solo comando](#pruebas). Cada prueba lleva el requisito que comprueba, así que se pueden correr las de uno solo.
 
 ### Cómo levantarlo
 
@@ -1125,10 +1125,10 @@ Passed!  - Failed:     0, Passed:    21, Skipped:     0, Total:    21, ... - Inv
 Passed!  - Failed:     0, Passed:    38, Skipped:     0, Total:    38, ... - Inventario.Core.Documentos.Pruebas.dll (net10.0)
 Passed!  - Failed:     0, Passed:   186, Skipped:     0, Total:   186, ... - Inventario.Negocio.Pruebas.dll (net10.0)
 Passed!  - Failed:     0, Passed:    53, Skipped:     0, Total:    53, ... - Inventario.Core.ControlAcceso.Pruebas.dll (net10.0)
-Passed!  - Failed:     0, Passed:     9, Skipped:     0, Total:     9, ... - Inventario.Integracion.Pruebas.dll (net10.0)
+Passed!  - Failed:     0, Passed:    14, Skipped:     0, Total:    14, ... - Inventario.Integracion.Pruebas.dll (net10.0)
 ```
 
-Las nueve líneas pueden salir en otro orden: 464 pruebas en total. Si tienes el SDK de .NET 10 instalado, también sirve `dotnet test backend/Inventario.slnx`.
+Las nueve líneas pueden salir en otro orden: 469 pruebas en total. Si tienes el SDK de .NET 10 instalado, también sirve `dotnet test backend/Inventario.slnx`.
 
 Para correr una sola prueba, agrega un filtro al final del mismo comando:
 
@@ -1226,7 +1226,7 @@ Para correr solo la máquina de estados:
 docker compose -f docker-compose.pruebas.yml run --rm --build pruebas --filter "FullyQualifiedName~TransicionesOrdenCompraPruebas"
 ```
 
-### Integración: negocio con Gestión de permisos (5 pruebas, más 2 de notificaciones y 2 de arquitectura)
+### Integración: negocio con Gestión de permisos (5 pruebas, más 2 de notificaciones, 2 de arquitectura y 5 de la entrada JSON)
 
 Están en [`backend/tests/Inventario.Integracion.Pruebas`](backend/tests/Inventario.Integracion.Pruebas/AjusteConPermisoPruebas.cs). Usan Control de acceso, Gestión de permisos y el módulo de negocio **reales**, sin dobles de ninguno y sin la aplicación levantada. Cada pieza tiene su propia base SQLite en memoria (en PostgreSQL, su propio esquema). Como hace el host en cada petición, la credencial de sesión se valida en Control de acceso y el usuario que devuelve es el usuario actual de las otras piezas.
 
@@ -1239,6 +1239,8 @@ Están en [`backend/tests/Inventario.Integracion.Pruebas`](backend/tests/Inventa
 | `AlAprobarElPermisoTambienQuedaOtorgadoEnControlDeAcceso` | La misma sesión, validada otra vez, ya trae el permiso (RF-GP-05). |
 
 En la misma suite, [`ArquitecturaPruebas`](backend/tests/Inventario.Integracion.Pruebas/ArquitecturaPruebas.cs) comprueba RD-03: ningún proyecto `Inventario.Core.*` llega a `Inventario.Negocio` siguiendo sus referencias, y ningún ensamblado del Core quedó enlazado con él. Se comprobó que falla agregando la referencia a mano en `Core.Documentos`.
+
+Y [`EntradaJsonPruebas`](backend/tests/Inventario.Integracion.Pruebas/EntradaJsonPruebas.cs) comprueba cómo lee la API el cuerpo de una petición (RD-07), con la misma configuración que `Program.cs`: un texto con el carácter nulo (U+0000) se rechaza al leerlo. PostgreSQL no lo guarda y SQLite sí, así que las suites de las piezas no lo veían; en el proyecto final, nueve campos daban 500 con él y ahora dan 400.
 
 ### Gestión de permisos (86 pruebas)
 
