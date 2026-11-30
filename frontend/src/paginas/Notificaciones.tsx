@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Navigate } from 'react-router'
 import { llamar, mensajeDe } from '../api'
 import Aviso, { type EstadoAviso } from '../componentes/Aviso'
+import { fechaHora as fecha } from '../fechas'
 import { useSesion } from '../sesion'
 
 interface Notificacion {
@@ -36,8 +37,6 @@ interface Cola {
   fallidos: number
   correos: Correo[]
 }
-
-const fecha = (valor: string | null) => (valor ? new Date(valor).toLocaleString() : '—')
 
 // La bandeja interna del usuario (RF-NOT-04 a 07) y, para un Administrador, la cola de correos (RF-NOT-11).
 // Qué notificaciones ve y marca cada uno lo decide el servidor: esta pantalla solo muestra lo que la API devuelve.

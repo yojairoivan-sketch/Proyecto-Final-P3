@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
 import { llamar, mensajeDe } from '../api'
 import Aviso, { type EstadoAviso } from '../componentes/Aviso'
+import { fechaHora as fecha } from '../fechas'
 import { useSesion } from '../sesion'
 
 interface PermisoSolicitable {
@@ -22,10 +23,6 @@ interface Solicitud {
   resueltaEn: string | null
   motivoRechazo: string | null
   aplicadaEn: string | null
-}
-
-function fecha(valor: string | null) {
-  return valor ? new Date(valor).toLocaleString() : '—'
 }
 
 // Pedir permisos y, para un Administrador, resolver los pendientes. Todas las reglas las aplica el servidor.
