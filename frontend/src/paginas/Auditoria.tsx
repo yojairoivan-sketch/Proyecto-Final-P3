@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
 import { llamar, mensajeDe } from '../api'
 import Aviso, { type EstadoAviso } from '../componentes/Aviso'
+import { fechaHora as enSantoDomingo } from '../fechas'
 import { useSesion } from '../sesion'
 
 interface Registro {
@@ -23,10 +24,6 @@ interface Historial {
 }
 
 const ENTIDADES = ['Usuario', 'SolicitudPermiso', 'Documento', 'OrdenDeCompra', 'Producto']
-
-// La hora se guarda en UTC (RD-11); aquí se muestra en la del negocio, que es la que usan los filtros de fecha.
-const enSantoDomingo = (valor: string) =>
-  new Date(valor).toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo' })
 
 const valores = (v: Record<string, unknown>) =>
   Object.entries(v).map(([campo, valor]) => (

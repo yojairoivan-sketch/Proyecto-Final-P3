@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
 import { descargarArchivo, llamar, mensajeDe, subirArchivo, type Mensaje } from '../api'
 import Aviso, { type EstadoAviso } from '../componentes/Aviso'
+import { fechaHora } from '../fechas'
 import { useSesion } from '../sesion'
 
 interface Documento {
@@ -130,14 +131,14 @@ export default function Documentos() {
                   <td>{d.nombre}</td>
                   <td>{d.tipo}</td>
                   <td>{tamano(d.tamanoBytes)}</td>
-                  <td>{new Date(d.subidoEn).toLocaleString()}</td>
+                  <td>{fechaHora(d.subidoEn)}</td>
                   <td>
                     {d.subidoPorNombre}
                     {d.subidoPorId === usuario.id && ' (tú)'}
                   </td>
                   <td>
                     {d.eliminadoEn ? (
-                      `Eliminado el ${new Date(d.eliminadoEn).toLocaleString()}`
+                      `Eliminado el ${fechaHora(d.eliminadoEn)}`
                     ) : (
                       <div className="acciones">
                         <button onClick={() => descargar(d)}>Descargar</button>

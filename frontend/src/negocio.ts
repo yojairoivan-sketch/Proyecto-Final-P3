@@ -93,9 +93,7 @@ export function pesos(valor: number) {
   return `${dinero.format(valor)} DOP`
 }
 
-export function fecha(valor: string | null) {
-  return valor ? new Date(valor).toLocaleString() : '—'
-}
+export { fechaHora as fecha } from './fechas'
 
 /** Un número escrito en un campo, o null si está vacío (el servidor dice qué falta). Acepta coma decimal. */
 export function leerNumero(texto: string): number | null {
