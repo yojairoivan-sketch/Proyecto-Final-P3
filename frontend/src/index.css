@@ -36,6 +36,30 @@ body {
   font-weight: 600;
 }
 
+/* En el teléfono, los once enlaces en varias filas se comían un cuarto de la pantalla. El nombre y el usuario van en
+   una fila y los enlaces en otra, que se desliza de lado. */
+@media (max-width: 640px) {
+  .barra {
+    gap: 0.25rem 1rem;
+    padding: 0.5rem 1rem;
+  }
+
+  .barra nav {
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+    padding-bottom: 0.25rem;
+    scrollbar-width: thin;
+  }
+
+  .barra > span {
+    margin-left: auto;
+    font-size: 0.875rem;
+  }
+}
+
 main {
   max-width: 900px;
   margin: 0 auto;

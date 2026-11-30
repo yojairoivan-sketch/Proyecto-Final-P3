@@ -8,6 +8,7 @@ public sealed class SesionPruebas : IDisposable
     public void Dispose() => entorno.Dispose();
 
     [Fact]
+    [Trait("Requisito", "RF-CA-15")]
     public async Task AntesDeActivarSeRechazaConUnMensajeClaro()
     {
         await entorno.Cuentas().RegistrarAsync("Ana", "ana@ejemplo.com", "clave1234");
@@ -19,6 +20,7 @@ public sealed class SesionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-03")]
     public async Task LosRechazosNoRevelanQueDatoFallo()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -32,6 +34,9 @@ public sealed class SesionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-03")]
+    [Trait("Requisito", "RF-CA-07")]
+    [Trait("Requisito", "RF-CA-18")]
     public async Task LaCredencialIdentificaAlUsuarioYCerrarlaLaInvalida()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -47,6 +52,7 @@ public sealed class SesionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-03")]
     public async Task LaSesionVence()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -58,6 +64,7 @@ public sealed class SesionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-19")]
     public async Task ElQuintoFalloBloqueaAunqueLuegoLaContrasenaSeaCorrecta()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");
@@ -74,6 +81,7 @@ public sealed class SesionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-19")]
     public async Task UnInicioCorrectoPoneElContadorEnCero()
     {
         await entorno.CrearUsuarioActivoAsync("ana@ejemplo.com");

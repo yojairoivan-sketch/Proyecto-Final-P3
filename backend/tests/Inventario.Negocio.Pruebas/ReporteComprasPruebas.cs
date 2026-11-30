@@ -35,6 +35,7 @@ public sealed class ReporteComprasPruebas
 
     [Fact]
     [Trait("Requisito", "RF-REP-02")]
+    [Trait("Requisito", "RF-REP-03")]
     public async Task ElAdministradorVeCuantoSeLeComproACadaProveedorSoloConLasOrdenesRecibidas()
     {
         // Preparar

@@ -5,7 +5,7 @@ Cada requisito de los Requerimientos del Core y de la Práctica 1 (RF-CA-14 a 22
 **Cómo leerla**
 
 - **Código:** el archivo donde está la regla. Las rutas son relativas a `backend/src/`.
-- **Pruebas:** la clase y el método de una prueba representativa, y entre paréntesis cuántos métodos de prueba llevan ese requisito. Todas corren con el comando de [Pruebas](../README.md#pruebas). Las que llevan `[Trait("Requisito", "…")]` se pueden correr solas:
+- **Pruebas:** la clase y el método de una prueba representativa, y entre paréntesis cuántos métodos de prueba llevan ese requisito. Todas corren con el comando de [Pruebas](../README.md#pruebas). Cada una lleva `[Trait("Requisito", "…")]` con el requisito que comprueba, así que se pueden correr las de uno solo:
 
   ```bash
   docker compose -f docker-compose.pruebas.yml run --rm --build pruebas --filter "Requisito=RF-NEG-04"
@@ -19,11 +19,11 @@ Cada requisito de los Requerimientos del Core y de la Práctica 1 (RF-CA-14 a 22
 |---|---|---|---|---|
 | RD-01 | Cada pieza es un componente con una responsabilidad y una interfaz explícita | Un proyecto por pieza (`Inventario.Core.*`, `Inventario.Negocio`), cada uno con su `DbContext` y su esquema; las piezas solo se hablan por interfaces (`IUsuarioActual`, `INotificador`, `IPermisosConcedidos`…) | Una suite por pieza que reemplaza a las demás por dobles (`Entorno.cs` de cada suite) | README, [Diagrama de componentes](../README.md#diagrama-de-componentes) (tabla «Interfaz que ofrece a las demás») |
 | RD-02 | La lógica de negocio no vive en la presentación ni en el manejador de la petición | Los servicios devuelven `Resultado`; los endpoints solo lo traducen a HTTP (`Inventario.Api/Acceso/RespuestasHttp.cs`) | Todas las suites prueban los servicios sin HTTP | Leer cualquier `Endpoints*.cs` de `Inventario.Api` |
-| RD-03 | El Core no depende del módulo de negocio | Ningún `Inventario.Core.*.csproj` referencia `Inventario.Negocio`; el host arma lo que el Core necesita saber (`Operaciones.cs`, `Program.cs`) | **Sin prueba automática** → [hueco H2](#huecos) | `grep -r "Inventario.Negocio" backend/src/Inventario.Core.*/*.csproj` no encuentra nada |
+| RD-03 | El Core no depende del módulo de negocio | Ningún `Inventario.Core.*.csproj` referencia `Inventario.Negocio`; el host arma lo que el Core necesita saber (`Operaciones.cs`, `Program.cs`) | `ArquitecturaPruebas.NingunProyectoDelCoreReferenciaAlNegocioNiDirectaNiIndirectamente` (2), en la suite de integración: revisa los `.csproj` y los ensamblados compilados | `grep -r "Inventario.Negocio" backend/src/Inventario.Core.*/*.csproj` no encuentra nada |
 | RD-04 | Las transiciones se resuelven en un solo punto | `Inventario.Core.GestionPermisos/Solicitudes/TransicionesSolicitud.cs` y `Inventario.Negocio/Ordenes/TransicionesOrdenCompra.cs` | `TransicionesOrdenCompraPruebas.SoloUnaOrdenEnBorradorAdmiteLineasNuevas` (2), más las de RF-GP-06 y RF-NEG-03/04 | [`docs/maquina-de-estados.md`](maquina-de-estados.md); README §8, funcionalidad 4, y §9 |
-| RD-05 | Contraseñas con hash | `Inventario.Core.ControlAcceso/Seguridad/Secretos.cs` (hash con sal; tokens y códigos como SHA-256) | `SecretosPruebas.ElHashNoContieneLaContrasena`, `LaMismaContrasenaDaHashesDistintos`, `ElTokenSeGuardaComoSha256` | README §2 (leer la tabla con `psql`) |
+| RD-05 | Contraseñas con hash | `Inventario.Core.ControlAcceso/Seguridad/Secretos.cs` (hash con sal; tokens y códigos como SHA-256) | `SecretosPruebas.ElHashNoContieneLaContrasena`, `LaMismaContrasenaDaHashesDistintos`, `ElTokenSeGuardaComoSha256` (3) | README §2 (leer la tabla con `psql`) |
 | RD-06 | Autorización en el servidor en cada operación | `Inventario.Api/Acceso/Operaciones.cs` + `ExigenciaDeRol.cs` (la API no arranca si un endpoint no declara `.Requiere(...)`); las reglas de dueño viven en los servicios | `DocumentosPruebas.OtroEstandarRecibeUnRechazoAlDescargar` (9), más las de RF-NEG-06 y RF-NOT-05 | README §4 (petición armada a mano por un Estándar) |
-| RD-07 | Toda entrada externa se valida | `Inventario.Core.ControlAcceso/Validacion/ValidacionEntrada.cs`, `Inventario.Negocio/ValidacionNegocio.cs`, `RangoFechas.cs`, `ErroresControlados.cs` (JSON roto → 400) | `ConsultaAuditoriaPruebas.UnFiltroInvalidoSeRechazaConUnMensajeQueDiceQueCorregir` (14), `ValidacionEntradaPruebas.RechazaCorreosVaciosOMalFormados` | README §1, §8 y [Auditoría](../README.md#auditoría), paso 14 |
+| RD-07 | Toda entrada externa se valida | `Inventario.Core.ControlAcceso/Validacion/ValidacionEntrada.cs`, `Inventario.Negocio/ValidacionNegocio.cs`, `RangoFechas.cs`, `ErroresControlados.cs` (JSON roto → 400), `Inventario.Api/OpcionesJson.cs` (un texto con U+0000 → 400) | `ConsultaAuditoriaPruebas.UnFiltroInvalidoSeRechazaConUnMensajeQueDiceQueCorregir` (20), `ValidacionEntradaPruebas.RechazaCorreosVaciosOMalFormados`, `EntradaJsonPruebas.UnTextoConElCaracterNuloSeRechazaAlLeerLaPeticion` (integración) | README §1, §8 y [Auditoría](../README.md#auditoría), paso 14 |
 | RD-08 | Errores comprensibles sin detalles internos | `Inventario.Api/Errores/ErroresControlados.cs` (ProblemDetails con mensaje, sin traza) | `TasasExchangeRateApiPruebas.UnaClaveQueLaApiNoAceptaSeRechazaConUnMensajeQueNoMuestraLaClave` (6) | README, [API externa](../README.md#api-externa) (clave inválida y API caída) |
 | RD-09 | Los datos persisten fuera del proceso | PostgreSQL en el volumen `datos-postgres` y archivos en `documentos` (`docker-compose.yml`) | Infraestructura: se comprueba con la aplicación levantada | README §7 y Auditoría, paso 19 (`down` + `up`) |
 | RD-10 | Credenciales y claves desde variables de entorno | `.env` fuera de git; `.env.example` con valores de ejemplo; `docker-compose.yml` las pasa (`${VAR:?}`) | `TasasExchangeRateApiPruebas.SinClaveSeRechazaSinLlamarALaApi` (5) | README, [Variables de entorno](../README.md#variables-de-entorno); `git log --all -p` no tiene ninguna |
@@ -32,7 +32,7 @@ Cada requisito de los Requerimientos del Core y de la Práctica 1 (RF-CA-14 a 22
 
 ## Pieza 1 — Control de acceso (RF-CA)
 
-Las pruebas de esta suite son de la Práctica 1 y **no llevan el `Trait` de requisito** ([hueco H1](#huecos)); se ubican por clase.
+Las pruebas de esta suite son de la Práctica 1; el `Trait` de requisito se les agregó en el proyecto final (hueco H1, cerrado).
 
 | ID | Requisito | Código (`Inventario.Core.ControlAcceso/`) | Pruebas | Cómo provocarlo |
 |---|---|---|---|---|
@@ -114,7 +114,7 @@ El rango de fechas vive en `Inventario.Core.Reportes/RangoFechas.cs`; cada repor
 |---|---|---|---|---|
 | RF-REP-01 | Reporte del Core: solicitudes por mes y estado | `ReporteSolicitudes.cs` | `ReporteSolicitudesPruebas.ElAdministradorVeLasSolicitudesAgrupadasPorMesYEstadoConMenosFilasQueSolicitudes` (1) | README, [Reportes](../README.md#reportes); pantalla `/reportes` |
 | RF-REP-02 | Reporte del negocio: compras por proveedor | `ReporteCompras.cs` | `ReporteComprasPruebas.ElAdministradorVeCuantoSeLeComproACadaProveedorSoloConLasOrdenesRecibidas` (1) | Reportes |
-| RF-REP-03 | Agregación real (menos filas que registros) | `GROUP BY` en la base, en los dos reportes | Las de RF-REP-01 y 02 lo comprueban, pero **sin el `Trait` RF-REP-03** → [hueco H1](#huecos) | Reportes |
+| RF-REP-03 | Agregación real (menos filas que registros) | `GROUP BY` en la base, en los dos reportes | Las de RF-REP-01 y 02 (2): el reporte tiene menos filas que solicitudes u órdenes | Reportes |
 | RF-REP-04 | Un Estándar no obtiene datos de otros | Los dos reportes filtran por el usuario actual si es Estándar | `ReporteComprasPruebas.UnEstandarSoloCuentaLasOrdenesQueElCreo` (2) | Reportes |
 | RF-REP-05 | Filtrables por rango de fechas | `RangoFechas.cs` (días de Santo Domingo) | `ReporteComprasPruebas.DosRangosDistintosDanResultadosDistintosSobreLasMismasCompras` (11) | Reportes |
 
@@ -144,7 +144,7 @@ Código en `Inventario.Negocio/`.
 | RF-NEG-03 | Máquina propia, estados en un solo lugar | `Ordenes/EstadoOrdenCompra.cs` (4 estados), `Ordenes/TransicionesOrdenCompra.cs` | `TransicionesOrdenCompraPruebas.LaOrdenTieneLosCuatroEstadosDelDocumento` (14) | README §8, funcionalidad 4 |
 | RF-NEG-04 | Transición prohibida explícita | `TransicionesOrdenCompra.Prohibidas` (3) | `TransicionesOrdenCompraPruebas.LasProhibidasExplicitasSonLasTresDelDocumento` (8) | README §8, funcionalidad 4 |
 | RF-NEG-05 | Estado terminal | `TransicionesOrdenCompra.Terminales` (Recibida y Cancelada) | `TransicionesOrdenCompraPruebas.DeUnEstadoTerminalNoSeSaleYLaOrdenNoCambia` (2) | README §8, funcionalidad 4 |
-| RF-NEG-06 | Operaciones protegidas por Control de acceso | `Operaciones.cs` (sesión), rol por transición en la tabla, `ServicioExistencias.AjustarAsync` pregunta a Gestión de permisos | `ExistenciasPruebas.UnEstandarSinElPermisoAprobadoNoAjustaLaExistencia` (13), integración `AjusteConPermisoPruebas` | README §8, funcionalidad 6 |
+| RF-NEG-06 | Operaciones protegidas por Control de acceso | `Operaciones.cs` (sesión), rol por transición en la tabla, `ServicioExistencias.AjustarAsync` pregunta a Gestión de permisos | `ExistenciasPruebas.UnEstandarSinElPermisoAprobadoNoAjustaLaExistencia` (14), integración `AjusteConPermisoPruebas` | README §8, funcionalidad 6 |
 | RF-NEG-07 | Dispara una notificación propia | Ver RF-NOT-03 | `AvisosNegocioPruebas` (3) | Notificaciones |
 | RF-NEG-08 | Alimenta un reporte con agregación | Ver RF-REP-02 | `ReporteComprasPruebas` | Reportes |
 | RF-NEG-09 | Su máquina es independiente de la de Gestión de permisos | `TransicionesOrdenCompra.cs` no usa nada de `TransicionesSolicitud` ni de `EstadoSolicitud` | Estructural: sin prueba automática | Leer los `using` de `TransicionesOrdenCompra.cs` |
@@ -156,9 +156,9 @@ Lo que la matriz encontró sin prueba automática, sin el `Trait` que permite fi
 
 | # | Hueco | Qué falta | Cómo se cierra |
 |---|---|---|---|
-| H1 | Pruebas sin `Trait("Requisito")` | Las 34 de Control de acceso (Práctica 1), `CotizacionesPruebas.SinSesionNoSeCotiza` (RF-NEG-06) y RF-REP-03, que se prueba dentro de RF-REP-01 y 02. Sin el `Trait` no se pueden correr con `--filter "Requisito=…"` | Agregar los `Trait` sin cambiar ninguna prueba |
-| H2 | RD-03 sin prueba | Nada falla si un proyecto del Core empieza a referenciar `Inventario.Negocio` | Una prueba de arquitectura que revise las referencias de cada ensamblado `Inventario.Core.*` |
+| H1 | ~~Pruebas sin `Trait("Requisito")`~~ | **Cerrado.** Las 34 de Control de acceso, la de cotizar sin sesión (RF-NEG-06) y RF-REP-03 en las dos de agregación llevan su `Trait`; ninguna prueba cambió. `--filter "Requisito!~R"` ya no encuentra ninguna sin requisito en las nueve suites. | — |
+| H2 | ~~RD-03 sin prueba~~ | **Cerrado.** `ArquitecturaPruebas` (suite de integración) revisa los `.csproj` del Core, siguiendo sus referencias, y los ensamblados compilados. Se comprobó con dos mutantes en `Core.Documentos`: una referencia a `Inventario.Negocio` sin usar y otra usando un tipo del negocio. | — |
 | H3 | RF-NOT-09 y RF-NOT-12 sin prueba automática | El procesador usa SQL de PostgreSQL; hoy se comprueban con la aplicación | Queda declarado: se demuestra con el enviador dos veces seguidas. Probarlo exigiría PostgreSQL en las pruebas, que RD-12 deja fuera |
 | H4 | ~~Rastro del negocio y aviso de stock bajo~~ | **Cerrado.** El negocio deja rastro en Auditoría (fila «Rastro del negocio») y avisa a los Administradores al cruzar el punto de reorden (RF-NOT-03, criterios N-16 a N-20). | — |
-| H5 | RF-NEG-10 (opcional) | Adjuntar documentos a una orden | Fuera del alcance: es opcional. El diagrama del README lo dibuja como flecha punteada «(opcional)», y hay que marcarlo como no implementado |
-| H6 | README, Auditoría, paso 8 | El fragmento esperado omite `"usuarioRol":"Administrador"` (el registro sí lo trae) | Corregir el fragmento |
+| H5 | RF-NEG-10 (opcional) | Adjuntar documentos a una orden | Queda declarado: es opcional y no se hizo. El diagrama del README ya no dibuja esa flecha y lo dice debajo |
+| H6 | ~~README, Auditoría, paso 8~~ | **Cerrado.** El fragmento esperado incluye `"usuarioRol":"Administrador"`. | — |

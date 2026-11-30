@@ -8,6 +8,8 @@ public sealed class RegistroYActivacionPruebas : IDisposable
     public void Dispose() => entorno.Dispose();
 
     [Fact]
+    [Trait("Requisito", "RF-CA-04")]
+    [Trait("Requisito", "RF-CA-15")]
     public async Task ElUsuarioNaceEstandarEInactivoYElEnlaceSalePorLaCola()
     {
         var resultado = await entorno.Cuentas().RegistrarAsync("Ana", "Ana@Ejemplo.com", "clave1234");
@@ -22,6 +24,7 @@ public sealed class RegistroYActivacionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-01")]
     public async Task RechazaUnCorreoYaRegistrado()
     {
         await entorno.Cuentas().RegistrarAsync("Ana", "ana@ejemplo.com", "clave1234");
@@ -33,6 +36,7 @@ public sealed class RegistroYActivacionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-14")]
     public async Task UnaContrasenaInvalidaNoCreaLaCuentaNiEncola()
     {
         var resultado = await entorno.Cuentas().RegistrarAsync("Ana", "ana@ejemplo.com", "ab123");
@@ -43,6 +47,7 @@ public sealed class RegistroYActivacionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-16")]
     public async Task ElEnlaceActivaLaCuentaUnaSolaVez()
     {
         await entorno.Cuentas().RegistrarAsync("Ana", "ana@ejemplo.com", "clave1234");
@@ -57,6 +62,7 @@ public sealed class RegistroYActivacionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-16")]
     public async Task UnEnlaceVencidoSeRechazaYLaCuentaNoCambia()
     {
         await entorno.Cuentas().RegistrarAsync("Ana", "ana@ejemplo.com", "clave1234");
@@ -71,6 +77,7 @@ public sealed class RegistroYActivacionPruebas : IDisposable
     }
 
     [Fact]
+    [Trait("Requisito", "RF-CA-17")]
     public async Task ElReenvioRespondeIgualEInvalidaElEnlaceAnterior()
     {
         await entorno.Cuentas().RegistrarAsync("Ana", "ana@ejemplo.com", "clave1234");

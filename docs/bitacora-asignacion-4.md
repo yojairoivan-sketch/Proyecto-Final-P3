@@ -68,7 +68,7 @@ a145f87 docs: README y bitácora de la Asignación 4
 - **La pieza** [`Inventario.Core.Auditoria`](../backend/src/Inventario.Core.Auditoria): el registro, `HistorialAuditoria.Auditar`
   (que cada pieza auditada llama en su propio contexto), la guarda que rechaza modificar o borrar, la consulta con filtros y
   la migración con el trigger.
-- **Los eventos:** 10 acciones en tres piezas (ver la tabla de la sección [Auditoría](../README.md#qué-se-audita-rf-aud-02-a-05)
+- **Los eventos:** 10 acciones en tres piezas (ver la tabla de la sección [Auditoría](../README.md#qué-se-audita-rf-aud-02-a-05-y-el-rastro-del-negocio)
   del README). Para saber quién actúa, los servicios de usuarios y contraseñas reciben ahora `IUsuarioActual`.
 - **La API y la pantalla:** `GET /api/auditoria` y `/auditoria`.
 - **Las pruebas:** la suite de la pieza (41) y 17 pruebas de eventos repartidas en las suites de Control de acceso (9),

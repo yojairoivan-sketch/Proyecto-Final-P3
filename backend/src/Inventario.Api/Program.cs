@@ -1,6 +1,3 @@
-using System.Text.Encodings.Web;
-using System.Text.Json.Serialization;
-using System.Text.Unicode;
 using Inventario.Api;
 using Inventario.Api.Acceso;
 using Inventario.Api.Auditoria;
@@ -30,13 +27,7 @@ var cadenaConexion = builder.Configuration.GetConnectionString("Inventario")
 // RD-11: una sola fuente de hora para todo el sistema. Todas las fechas se guardan en UTC, con la precisión de la base.
 builder.Services.AddSingleton<TimeProvider>(new RelojDelSistema());
 builder.Services.AgregarErroresControlados();
-builder.Services.ConfigureHttpJsonOptions(opciones =>
-{
-    opciones.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
-    opciones.SerializerOptions.Converters.Add(new DecimalesSinCerosDeMas());
-    // Las tildes y las comillas «» salen tal cual (no como á), así las respuestas se leen bien también con curl.
-    opciones.SerializerOptions.Encoder = JavaScriptEncoder.Create(UnicodeRanges.All);
-});
+builder.Services.ConfigureHttpJsonOptions(opciones => OpcionesJson.Configurar(opciones.SerializerOptions));
 
 // Piezas del Core. La API solo encola: nunca habla con el servidor SMTP (RF-NOT-08).
 // Auditoría (RF-AUD-07): el host le dice qué entidades existen y dónde empieza el día del negocio (el mismo criterio que los
