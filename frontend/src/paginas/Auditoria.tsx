@@ -25,10 +25,21 @@ interface Historial {
 
 const ENTIDADES = ['Usuario', 'SolicitudPermiso', 'Documento', 'OrdenDeCompra', 'Producto']
 
+// Un valor puede ser una lista de objetos (al recibir una orden, `entradas: [{sku, cantidad}]`). String() la mostraba como
+// «[object Object]»; aquí cada objeto sale como «campo valor, campo valor» y los elementos van separados por «;».
+const texto = (valor: unknown): string => {
+  if (Array.isArray(valor)) return valor.map(texto).join('; ')
+  if (valor !== null && typeof valor === 'object')
+    return Object.entries(valor)
+      .map(([campo, v]) => `${campo} ${texto(v)}`)
+      .join(', ')
+  return String(valor)
+}
+
 const valores = (v: Record<string, unknown>) =>
   Object.entries(v).map(([campo, valor]) => (
     <div key={campo}>
-      <span className="nota">{campo}:</span> {String(valor)}
+      <span className="nota">{campo}:</span> {texto(valor)}
     </div>
   ))
 
