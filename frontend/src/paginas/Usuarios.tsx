@@ -49,6 +49,8 @@ export default function Usuarios() {
     <section>
       <h1>Usuarios</h1>
       <Aviso aviso={aviso} />
+      {/* Sin usuarios que mostrar (por ejemplo, un Estándar sin el permiso ListarUsuarios), solo queda el aviso. */}
+      {usuarios.length > 0 && (
       <div className="tabla">
         <table>
           <thead>
@@ -109,6 +111,7 @@ export default function Usuarios() {
           </tbody>
         </table>
       </div>
+      )}
     </section>
   )
 }
