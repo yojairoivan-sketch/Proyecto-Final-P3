@@ -52,7 +52,8 @@ Antes de dar algo por terminado: compila sin avisos y pasan **todas** las suites
 - Una sola fuente de hora: `TimeProvider`. Todas las fechas se **guardan** en UTC (`DateTimeOffset`, `timestamptz`) (RD-11).
   Pero un **día** que el usuario escribe o lee (rango de un reporte, «hoy» en una pantalla) es del calendario del negocio:
   hora de Santo Domingo, UTC−4 todo el año. Se convierte a UTC en un solo lugar (`RangoFechas`); en el frontend, «hoy» se
-  calcula con `timeZone: 'America/Santo_Domingo'`, nunca con `toISOString().slice(0, 10)`.
+  calcula con `timeZone: 'America/Santo_Domingo'`, nunca con `toISOString().slice(0, 10)`. Para mostrar un instante, usa
+  `fechaHora` (`frontend/src/fechas.ts`), nunca `toLocaleString()` sin zona.
 - **Concurrencia.** Una regla «no puede haber dos» (una solicitud viva por permiso, una fila de preferencias por usuario) la
   garantiza la base con un índice único o una clave, no una consulta seguida de un `INSERT`. Si el guardado choca, el servicio
   responde lo mismo que si la otra petición hubiera llegado antes (409, o vuelve a leer y actualiza); nunca 500.
