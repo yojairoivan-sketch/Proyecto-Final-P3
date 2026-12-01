@@ -61,6 +61,20 @@ Marta y Julio los crea `scripts/datos-demo.sh`; con la base vacía solo existe e
 
 Además están las de cuenta, sin sesión: `/registro`, `/activar`, `/reenviar-activacion`, `/iniciar-sesion`, `/recuperar` y `/restablecer`.
 
+### Dónde se comprueba cada parte
+
+Cada sección se sigue con la aplicación recién levantada y la base vacía: crea sus propios usuarios y datos (Reportes usa los que deja Notificaciones, como dice su sección), y sus comandos se copian tal cual en Git Bash. Las pruebas de cada parte se corren agregando el filtro al [comando de Pruebas](#pruebas).
+
+| Parte | Dónde | Pruebas de esa parte |
+|---|---|---|
+| Control de acceso y Gestión de permisos | [Registro con activación](#1-registro-y-activación-rf-ca-01-02-04-14-15-16-y-17), [sesión](#3-sesión-rf-ca-03-07-18-y-19), [rechazo por rol](#4-roles-y-administración-rf-ca-04-05-06-08-20-y-21-rd-06), [recuperación de contraseña](#5-contraseñas-recuperación-cambio-y-restablecimiento-rf-ca-09-a-13-y-22) y [solicitudes de permiso con sus transiciones](#9-gestión-de-permisos-rf-gp-01-a-07) | `--filter "Requisito~RF-CA"` (35) y `--filter "Requisito~RF-GP"` (66) |
+| Módulo de negocio | [Sección 8](#8-módulo-de-negocio-inventario-rf-neg-02-a-06-y-09): ocho funcionalidades con sesión, la transición prohibida y el estado terminal rechazados, y el ajuste rechazado hasta que un Administrador aprueba el permiso. En pantalla: `/productos` y `/ordenes` | `--filter "Requisito~RF-NEG"` (91) |
+| Documentos, contenedor y API externa | [Contenedor](#contenedor), [documentos con su dueño y el Administrador](#10-manejador-de-documentos-rf-doc-01-a-05), [persisten tras `docker compose down`](#7-reinicio-y-persistencia-rd-09-y-rf-doc-05) y [API externa](#api-externa) (clave desde `.env`; sin clave, 503 controlado) | `--filter "Requisito~RF-DOC"` (26) |
+| Notificaciones y reportes | [Notificaciones](#notificaciones) (los tres eventos en la bandeja y por correo, y apagar el correo), [cola con reintentos limitados](#cómo-provocar-un-fallo-de-envío) y [dos reportes con agregación, rango de fechas y rol](#reportes) | `--filter "Requisito~RF-NOT\|Requisito~RF-REP"` (81) |
+| Auditoría | [Los 19 pasos](#cómo-provocar-cada-evento-y-consultar-el-historial): cada evento, el restablecimiento con quién lo inició, que no se edita ni se borra, los filtros y el rechazo al Estándar | `--filter "Requisito~RF-AUD"` (55) |
+| Pruebas | [Pruebas](#pruebas): un comando desde un clon limpio, 469 pruebas en nueve suites, con Gestión de permisos, la máquina de estados del negocio, la integración entre los dos y las demás piezas | el comando completo |
+| Historial y documentación | `git log`, [historial de entregas](#historial-de-entregas), [`docs/maquina-de-estados.md`](docs/maquina-de-estados.md), [`.env.example`](.env.example) y la [matriz de trazabilidad](docs/trazabilidad.md) (cada requisito con su código, su prueba y cómo provocarlo) | — |
+
 ### Documentación
 
 | Documento | Qué tiene |
